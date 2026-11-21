@@ -2,14 +2,18 @@ package com.supportai.common.email;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 /**
  * Local development and testing email service that outputs to application logs.
  * Production environments can substitute an SMTP or cloud provider implementation
  * implementing EmailService without changes to business logic.
+ *
+ * Activated when {@code app.email.provider=console} or when the property is omitted.
  */
 @Service
+@ConditionalOnProperty(name = "app.email.provider", havingValue = "console", matchIfMissing = true)
 public class ConsoleEmailService implements EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(ConsoleEmailService.class);

@@ -21,11 +21,24 @@ The project focuses on secure authentication, ticket management, database persis
 - `src/main/java/com/supportai/ai/RuleBasedTicketPriorityClassifier.java`
 - `src/main/java/com/supportai/ai/TicketCategoryClassifier.java`
 - `src/main/java/com/supportai/ai/TicketPriorityClassifier.java`
+- `src/main/java/com/supportai/ai/client/DefaultOllamaClient.java`
+- `src/main/java/com/supportai/ai/client/OllamaChatMessage.java`
+- `src/main/java/com/supportai/ai/client/OllamaChatOptions.java`
+- `src/main/java/com/supportai/ai/client/OllamaClient.java`
+- `src/main/java/com/supportai/ai/client/OllamaHealthStatus.java`
+- `src/main/java/com/supportai/ai/client/OllamaHttpException.java`
 - `src/main/java/com/supportai/ai/controller/AiController.java`
+- `src/main/java/com/supportai/ai/dto/AiHealthResponse.java`
 - `src/main/java/com/supportai/ai/dto/ClassifyTicketRequest.java`
 - `src/main/java/com/supportai/ai/dto/ClassifyTicketResponse.java`
 - `src/main/java/com/supportai/ai/dto/SuggestTicketPriorityRequest.java`
 - `src/main/java/com/supportai/ai/dto/SuggestTicketPriorityResponse.java`
+- `src/main/java/com/supportai/ai/resilience/AiCircuitBreaker.java`
+- `src/main/java/com/supportai/ai/resilience/AiCircuitBreakerOpenException.java`
+- `src/main/java/com/supportai/ai/resilience/CircuitBreakerSnapshot.java`
+- `src/main/java/com/supportai/ai/resilience/CircuitBreakerToken.java`
+- `src/main/java/com/supportai/ai/resilience/PassiveHealthSnapshot.java`
+- `src/main/java/com/supportai/ai/service/AiHealthService.java`
 - `src/main/java/com/supportai/audit/controller/TicketAuditLogController.java`
 - `src/main/java/com/supportai/audit/dto/TicketAuditLogResponse.java`
 - `src/main/java/com/supportai/audit/entity/TicketAuditLog.java`
@@ -50,12 +63,17 @@ The project focuses on secure authentication, ticket management, database persis
 - `src/main/java/com/supportai/auth/service/PasswordResetService.java`
 - `src/main/java/com/supportai/auth/service/RefreshTokenService.java`
 - `src/main/java/com/supportai/common/email/ConsoleEmailService.java`
+- `src/main/java/com/supportai/common/email/EmailDeliveryException.java`
 - `src/main/java/com/supportai/common/email/EmailService.java`
+- `src/main/java/com/supportai/common/email/GmailEmailService.java`
+- `src/main/java/com/supportai/config/FlywayConfig.java`
 - `src/main/java/com/supportai/config/PasswordConfig.java`
+- `src/main/java/com/supportai/config/RateLimitingConfig.java`
 - `src/main/java/com/supportai/exception/ConflictException.java`
 - `src/main/java/com/supportai/exception/ForbiddenException.java`
 - `src/main/java/com/supportai/exception/GlobalExceptionHandler.java`
 - `src/main/java/com/supportai/exception/InvalidRefreshTokenException.java`
+- `src/main/java/com/supportai/exception/RateLimitExceededException.java`
 - `src/main/java/com/supportai/exception/ResourceNotFoundException.java`
 - `src/main/java/com/supportai/exception/TokenAlreadyRotatedException.java`
 - `src/main/java/com/supportai/health/HealthController.java`
@@ -64,16 +82,29 @@ The project focuses on secure authentication, ticket management, database persis
 - `src/main/java/com/supportai/notification/entity/Notification.java`
 - `src/main/java/com/supportai/notification/repository/NotificationRepository.java`
 - `src/main/java/com/supportai/notification/service/NotificationService.java`
+- `src/main/java/com/supportai/rate/AtomicGlobalFallbackLimiter.java`
+- `src/main/java/com/supportai/rate/ClientIpResolver.java`
+- `src/main/java/com/supportai/rate/NanoTicker.java`
+- `src/main/java/com/supportai/rate/RateLimitAnomalyLogger.java`
+- `src/main/java/com/supportai/rate/RateLimitRegistry.java`
+- `src/main/java/com/supportai/rate/RateLimitResult.java`
+- `src/main/java/com/supportai/rate/RateLimitState.java`
+- `src/main/java/com/supportai/rate/RateLimitingFilter.java`
+- `src/main/java/com/supportai/security/ProductionSecurityValidator.java`
 - `src/main/java/com/supportai/security/SecurityConfig.java`
 - `src/main/java/com/supportai/security/jwt/JwtConfig.java`
 - `src/main/java/com/supportai/security/jwt/JwtService.java`
 - `src/main/java/com/supportai/ticket/attachment/config/AttachmentStorageProperties.java`
+- `src/main/java/com/supportai/ticket/attachment/config/R2ClientConfig.java`
 - `src/main/java/com/supportai/ticket/attachment/controller/TicketAttachmentController.java`
 - `src/main/java/com/supportai/ticket/attachment/dto/AttachmentDownload.java`
 - `src/main/java/com/supportai/ticket/attachment/dto/AttachmentResponse.java`
 - `src/main/java/com/supportai/ticket/attachment/entity/TicketAttachment.java`
 - `src/main/java/com/supportai/ticket/attachment/repository/TicketAttachmentRepository.java`
 - `src/main/java/com/supportai/ticket/attachment/service/AttachmentStorageService.java`
+- `src/main/java/com/supportai/ticket/attachment/service/LocalAttachmentStorageService.java`
+- `src/main/java/com/supportai/ticket/attachment/service/R2AttachmentStorageService.java`
+- `src/main/java/com/supportai/ticket/attachment/service/R2OrphanReconciliationService.java`
 - `src/main/java/com/supportai/ticket/attachment/service/TicketAttachmentService.java`
 - `src/main/java/com/supportai/ticket/attachment/validation/AttachmentFileValidator.java`
 - `src/main/java/com/supportai/ticket/comment/controller/TicketCommentController.java`
@@ -135,6 +166,9 @@ The project focuses on secure authentication, ticket management, database persis
 - `testImplementation("org.springframework.boot:spring-boot-starter-validation-test")`
 - `testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")`
 - `testRuntimeOnly("org.junit.platform:junit-platform-launcher")`
+- `implementation("org.springframework.boot:spring-boot-starter-mail")`
+- `implementation(platform("software.amazon.awssdk:bom:2.29.52"))`
+- `implementation("software.amazon.awssdk:s3")`
 
 ### Discovered API Endpoints
 
@@ -142,6 +176,7 @@ The project focuses on secure authentication, ticket management, database persis
 - `DELETE` `/api/tickets/{ticketId}/attachments/{attachmentId}` | `TicketAttachmentController`
 - `GET` `/api/agent-requests/me` | `AgentRequestController`
 - `GET` `/api/agent-requests` | `AgentRequestController`
+- `GET` `/api/ai/health` | `AiController`
 - `GET` `/api/auth/verify-reset-token` | `AuthController`
 - `GET` `/api/health` | `HealthController`
 - `GET` `/api/notifications/unread-count` | `NotificationController`
@@ -180,7 +215,7 @@ The project focuses on secure authentication, ticket management, database persis
 
 ### Test Results
 
-**Available test report totals:** 525 tests, 0 failures, 0 errors, 1 skipped. These counts do not establish whether the latest test run passed.
+**Available test report totals:** 729 tests, 0 failures, 0 errors, 1 skipped. These counts do not establish whether the latest test run passed.
 <!-- AUTO:END -->
 
 ## Project Overview
@@ -368,7 +403,7 @@ $rng.Dispose()
 Remove-Variable bytes, rng, securePassword
 ```
 
-> **Note:** The Compose PostgreSQL service defaults to host port `5435` (`${POSTGRES_PORT:-5435}:5432`) to avoid port collisions with the existing standalone container `ai-support-postgres` on host port `5434`. You can customize this port by setting `$env:POSTGRES_PORT`.
+> **Security & Network Isolation Note:** The Compose PostgreSQL service is published exclusively on the host loopback interface at `127.0.0.1:${POSTGRES_PORT:-5435}:5432` (defaulting to host port `5435`) to prevent database exposure across external network interfaces (LAN/WAN) while avoiding port collisions with any standalone container on port `5434`. Local tools and host tests connect through `127.0.0.1:5435` or `localhost:5435`. The containerized backend application continues to connect through internal Docker DNS at `postgres:5432` on the private `ai-support-network` bridge. You can customize the published host port by setting `$env:POSTGRES_PORT`.
 
 ### 2. Build and start the services
 

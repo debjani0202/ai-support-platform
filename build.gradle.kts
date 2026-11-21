@@ -42,6 +42,11 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
+    implementation("org.springframework.boot:spring-boot-starter-mail")
+
+    implementation(platform("software.amazon.awssdk:bom:2.29.52"))
+    implementation("software.amazon.awssdk:s3")
 }
 
 tasks.withType<Test> {
@@ -52,6 +57,11 @@ tasks.withType<Test> {
     // Pass the test database password to the test worker.
     environment("TEST_DB_PASSWORD", System.getenv("TEST_DB_PASSWORD"))
     systemProperty("TEST_DB_PASSWORD", System.getenv("TEST_DB_PASSWORD"))
+
+    // Conditionally forward DB_APP_PASSWORD for database authentication verification test
+    if (System.getenv("DB_APP_PASSWORD") != null) {
+        environment("DB_APP_PASSWORD", System.getenv("DB_APP_PASSWORD"))
+    }
 }
 
 tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
