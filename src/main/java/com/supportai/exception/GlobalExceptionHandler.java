@@ -1,6 +1,8 @@
 
 package com.supportai.exception;
 
+import com.supportai.common.email.EmailDeliveryException;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -168,6 +170,25 @@ public class GlobalExceptionHandler {
                                 .body(response);
         }
 
+        @ExceptionHandler(RateLimitExceededException.class)
+        public ResponseEntity<Map<String, Object>> handleRateLimitExceeded(
+                        RateLimitExceededException ex,
+                        HttpServletRequest request) {
+
+                Map<String, Object> error = new LinkedHashMap<>();
+
+                error.put("timestamp", LocalDateTime.now());
+                error.put("status", HttpStatus.TOO_MANY_REQUESTS.value());
+                error.put("error", "Too Many Requests");
+                error.put("message", ex.getMessage());
+                error.put("path", request != null ? request.getRequestURI() : "");
+
+                return ResponseEntity
+                                .status(HttpStatus.TOO_MANY_REQUESTS)
+                                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+                                .body(error);
+        }
+
         @ExceptionHandler(MaxUploadSizeExceededException.class)
         public ResponseEntity<Map<String, Object>> handleMaxUploadSizeExceeded(
                         MaxUploadSizeExceededException ex) {
@@ -232,6 +253,24 @@ public class GlobalExceptionHandler {
                 return ResponseEntity
                                 .status(HttpStatus.CONTENT_TOO_LARGE)
                                 .body(response);
+        }
+
+        @ExceptionHandler(EmailDeliveryException.class)
+        public ResponseEntity<Map<String, Object>> handleEmailDelivery(
+                        EmailDeliveryException ex) {
+
+                log.error("Email delivery failed: {}", ex.getMessage());
+
+                Map<String, Object> error = new LinkedHashMap<>();
+
+                error.put("timestamp", LocalDateTime.now());
+                error.put("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
+                error.put("error", "Internal Server Error");
+                error.put("message", "Failed to send password reset email. Please try again later.");
+
+                return ResponseEntity
+                                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                                .body(error);
         }
 
         @ExceptionHandler(Exception.class)

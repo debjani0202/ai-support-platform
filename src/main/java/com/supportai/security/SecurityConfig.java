@@ -3,9 +3,12 @@ package com.supportai.security;
 
 import java.util.List;
 
+import com.supportai.rate.RateLimitingFilter;
 import com.supportai.user.entity.Role;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -13,18 +16,21 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            CorsConfigurationSource corsConfigurationSource
+            CorsConfigurationSource corsConfigurationSource,
+            @Autowired(required = false) RateLimitingFilter rateLimitingFilter
     ) throws Exception {
 
         http
@@ -48,6 +54,8 @@ public class SecurityConfig {
                                 "/api/auth/reset-password",
                                 "/api/health",
                                 "/actuator/health")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/ai/health")
                         .permitAll()
 
                         // Defense-in-depth: endpoint-level role restrictions
@@ -83,6 +91,13 @@ public class SecurityConfig {
                         .jwt(jwt -> jwt
                                 .jwtAuthenticationConverter(
                                         jwtAuthenticationConverter())));
+
+        if (rateLimitingFilter != null) {
+            http.addFilterAfter(
+                    rateLimitingFilter,
+                    BearerTokenAuthenticationFilter.class
+            );
+        }
 
         return http.build();
     }
