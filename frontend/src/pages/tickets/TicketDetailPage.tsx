@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/Button';
 import { StatusTransitionControl } from '@/components/tickets/StatusTransitionControl';
 import { AssignAgentModal } from '@/components/tickets/AssignAgentModal';
 import { DeleteTicketModal } from '@/components/tickets/DeleteTicketModal';
+import { EditTicketModal } from '@/components/tickets/EditTicketModal';
 import { CommentTimeline } from '@/components/tickets/CommentTimeline';
 import { CommentForm } from '@/components/tickets/CommentForm';
 import { AuditTimeline } from '@/components/tickets/AuditTimeline';
@@ -36,6 +37,7 @@ import {
   Paperclip,
   Trash2,
   UserPlus,
+  Pencil,
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 
@@ -73,6 +75,7 @@ export function TicketDetailPage() {
   // Modals state
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
   const isMountedRef = useRef(true);
   const ticketRequestSeqRef = useRef<number>(0);
@@ -349,6 +352,17 @@ export function TicketDetailPage() {
   // Determine assign permission: Admin only
   const canAssignTicket = user?.role === 'ADMIN';
 
+  // Determine customer edit permission:
+  // Show only when the authenticated user is the ticket owner and their role is CUSTOMER.
+  // Hide for CLOSED tickets, non-owners, Agents, and Admins.
+  const isCustomerOwner =
+    user?.role === 'CUSTOMER' &&
+    user?.userId != null &&
+    ticket?.createdBy != null &&
+    user.userId === ticket.createdBy;
+
+  const canEditTicket = Boolean(isCustomerOwner && ticket?.status !== 'CLOSED');
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <AppNavbar />
@@ -450,6 +464,21 @@ export function TicketDetailPage() {
                     userRole={user?.role}
                     onStatusUpdated={handleTicketUpdated}
                   />
+
+                  {/* Customer Ticket Edit Trigger */}
+                  {canEditTicket && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsEditModalOpen(true)}
+                      className="shadow-xs"
+                      data-testid="edit-ticket-button"
+                      aria-label="Edit Ticket"
+                    >
+                      <Pencil className="w-3.5 h-3.5 mr-1.5 text-slate-500" />
+                      Edit Ticket
+                    </Button>
+                  )}
 
                   {/* Admin Assignment Trigger */}
                   {canAssignTicket && (
@@ -652,6 +681,14 @@ export function TicketDetailPage() {
                 )}
               </div>
             </div>
+
+            {/* Customer Edit Modal */}
+            <EditTicketModal
+              ticket={ticket}
+              isOpen={isEditModalOpen}
+              onClose={() => setIsEditModalOpen(false)}
+              onUpdated={handleTicketUpdated}
+            />
 
             {/* Admin Assign Modal */}
             <AssignAgentModal

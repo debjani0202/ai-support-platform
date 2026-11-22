@@ -7,6 +7,7 @@ import com.supportai.auth.dto.VerifyResetTokenResponse;
 import com.supportai.auth.entity.PasswordResetToken;
 import com.supportai.auth.repository.PasswordResetTokenRepository;
 import com.supportai.auth.repository.RefreshTokenRepository;
+import com.supportai.common.email.EmailDeliveryException;
 import com.supportai.common.email.EmailService;
 import com.supportai.user.entity.Role;
 import com.supportai.user.entity.User;
@@ -14,9 +15,16 @@ import com.supportai.user.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionSystemException;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -50,6 +58,7 @@ class PasswordResetServiceTest {
         passwordEncoder = mock(PasswordEncoder.class);
         emailService = mock(EmailService.class);
         entityManager = mock(EntityManager.class);
+        when(entityManager.getReference(eq(User.class), anyLong())).thenReturn(user);
 
         passwordResetService = new PasswordResetService(
                 userRepository,
@@ -84,6 +93,7 @@ class PasswordResetServiceTest {
                 "If an account exists with this email address, a password reset link has been sent.",
                 response.message()
         );
+        assertNull(response.devResetLink());
 
         InOrder inOrder = inOrder(refreshTokenRepository, tokenRepository, emailService);
         inOrder.verify(refreshTokenRepository).lockUserTokens(1L);
@@ -91,6 +101,93 @@ class PasswordResetServiceTest {
         inOrder.verify(tokenRepository).invalidateActiveTokensForUser(eq(1L), any(Instant.class));
         inOrder.verify(tokenRepository).save(any(PasswordResetToken.class));
         inOrder.verify(emailService).sendPasswordResetEmail(eq("john@example.com"), contains("http://localhost:5173/reset-password?token="));
+    }
+
+    @Test
+    void forgotPassword_devLinkEnabled_existingUser_returnsDevResetLink() {
+        PasswordResetService devService = new PasswordResetService(
+                userRepository,
+                tokenRepository,
+                refreshTokenRepository,
+                passwordEncoder,
+                emailService,
+                entityManager,
+                "http://localhost:5173",
+                true
+        );
+
+        when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
+        when(tokenRepository.findFirstByUserIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.empty());
+
+        ForgotPasswordResponse response = devService.forgotPassword(
+                new ForgotPasswordRequest("john@example.com")
+        );
+
+        assertNotNull(response);
+        assertEquals(
+                "If an account exists with this email address, a password reset link has been sent.",
+                response.message()
+        );
+        assertNotNull(response.devResetLink());
+        assertTrue(response.devResetLink().startsWith("http://localhost:5173/reset-password?token="));
+        verify(emailService).sendPasswordResetEmail(eq("john@example.com"), eq(response.devResetLink()));
+    }
+
+    @Test
+    void forgotPassword_devLinkEnabled_unknownUser_returnsNullDevResetLink() {
+        PasswordResetService devService = new PasswordResetService(
+                userRepository,
+                tokenRepository,
+                refreshTokenRepository,
+                passwordEncoder,
+                emailService,
+                entityManager,
+                "http://localhost:5173",
+                true
+        );
+
+        when(userRepository.findByEmail("unknown@example.com")).thenReturn(Optional.empty());
+
+        ForgotPasswordResponse response = devService.forgotPassword(
+                new ForgotPasswordRequest("unknown@example.com")
+        );
+
+        assertNotNull(response);
+        assertEquals(
+                "If an account exists with this email address, a password reset link has been sent.",
+                response.message()
+        );
+        assertNull(response.devResetLink());
+        verify(emailService, never()).sendPasswordResetEmail(anyString(), anyString());
+    }
+
+    @Test
+    void forgotPassword_devLinkDisabled_existingUser_returnsNullDevResetLink() {
+        PasswordResetService prodService = new PasswordResetService(
+                userRepository,
+                tokenRepository,
+                refreshTokenRepository,
+                passwordEncoder,
+                emailService,
+                entityManager,
+                "http://localhost:5173",
+                false
+        );
+
+        when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
+        when(tokenRepository.findFirstByUserIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.empty());
+
+        ForgotPasswordResponse response = prodService.forgotPassword(
+                new ForgotPasswordRequest("john@example.com")
+        );
+
+        assertNotNull(response);
+        assertEquals(
+                "If an account exists with this email address, a password reset link has been sent.",
+                response.message()
+        );
+        assertNull(response.devResetLink());
+        verify(emailService).sendPasswordResetEmail(eq("john@example.com"), anyString());
     }
 
     @Test
@@ -114,7 +211,7 @@ class PasswordResetServiceTest {
 
     @Test
     void forgotPassword_cooldownActive_suppressesEmailAndTokenCreation() {
-        PasswordResetToken recentToken = new PasswordResetToken(user, "hash", Instant.now().plus(15, ChronoUnit.MINUTES));
+        PasswordResetToken recentToken = new PasswordResetToken(user, "hash", Instant.now().plus(10, ChronoUnit.MINUTES));
         ReflectionTestUtils.setField(recentToken, "createdAt", Instant.now().minus(20, ChronoUnit.SECONDS));
 
         when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
@@ -411,5 +508,171 @@ class PasswordResetServiceTest {
 
         verify(refreshTokenRepository, never()).lockUserTokens(anyLong());
         verify(tokenRepository, never()).findByTokenHash(anyString());
+    }
+
+    @Test
+    void forgotPassword_generatesTokenWith10MinuteExpiry() {
+        when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
+        when(tokenRepository.findFirstByUserIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.empty());
+
+        Instant before = Instant.now();
+        passwordResetService.forgotPassword(new ForgotPasswordRequest("john@example.com"));
+        Instant after = Instant.now();
+
+        ArgumentCaptor<PasswordResetToken> tokenCaptor = ArgumentCaptor.forClass(PasswordResetToken.class);
+        verify(tokenRepository).save(tokenCaptor.capture());
+
+        PasswordResetToken savedToken = tokenCaptor.getValue();
+        assertNotNull(savedToken);
+        assertNotNull(savedToken.getExpiresAt());
+
+        // Token expiry must be 10 minutes into the future
+        long minSeconds = ChronoUnit.SECONDS.between(before.plus(10, ChronoUnit.MINUTES), savedToken.getExpiresAt());
+        long maxSeconds = ChronoUnit.SECONDS.between(after.plus(10, ChronoUnit.MINUTES), savedToken.getExpiresAt());
+        assertTrue(Math.abs(minSeconds) <= 2, "ExpiresAt should be within 2 seconds of 10 minutes from call");
+        assertTrue(Math.abs(maxSeconds) <= 2, "ExpiresAt should be within 2 seconds of 10 minutes from call");
+    }
+
+    @Test
+    void verifyResetToken_tokenWithin10Minutes_isValid() {
+        String rawToken = "active-within-10-minutes";
+        String tokenHash = passwordResetService.hashToken(rawToken);
+
+        // Created 5 minutes ago, expires in 5 minutes (within 10-minute validity)
+        PasswordResetToken token = new PasswordResetToken(user, tokenHash, Instant.now().plus(5, ChronoUnit.MINUTES));
+        when(tokenRepository.findByTokenHash(tokenHash)).thenReturn(Optional.of(token));
+
+        VerifyResetTokenResponse response = passwordResetService.verifyResetToken(rawToken);
+
+        assertTrue(response.valid());
+        assertEquals("Token is valid", response.message());
+    }
+
+    @Test
+    void verifyResetToken_tokenPast10Minutes_isExpired() {
+        String rawToken = "expired-past-10-minutes";
+        String tokenHash = passwordResetService.hashToken(rawToken);
+
+        // Created 11 minutes ago with 10-minute validity (expired 1 minute ago)
+        PasswordResetToken token = new PasswordResetToken(user, tokenHash, Instant.now().minus(1, ChronoUnit.MINUTES));
+        when(tokenRepository.findByTokenHash(tokenHash)).thenReturn(Optional.of(token));
+
+        VerifyResetTokenResponse response = passwordResetService.verifyResetToken(rawToken);
+
+        assertFalse(response.valid());
+        assertEquals("This password reset token has expired", response.message());
+    }
+
+    @Test
+    void resetPassword_tokenPast10Minutes_throwsIllegalArgumentException() {
+        String rawToken = "expired-token-attempt";
+        String tokenHash = passwordResetService.hashToken(rawToken);
+
+        PasswordResetToken token = new PasswordResetToken(user, tokenHash, Instant.now().minus(1, ChronoUnit.SECONDS));
+        when(tokenRepository.findByTokenHash(tokenHash)).thenReturn(Optional.of(token));
+        when(tokenRepository.findByTokenHashWithLock(tokenHash)).thenReturn(Optional.of(token));
+
+        ResetPasswordRequest request = new ResetPasswordRequest(rawToken, "NewPassword123");
+
+        IllegalArgumentException ex = assertThrows(
+                IllegalArgumentException.class,
+                () -> passwordResetService.resetPassword(request)
+        );
+
+        assertEquals("This password reset token has expired", ex.getMessage());
+        verify(refreshTokenRepository).lockUserTokens(1L);
+        verify(userRepository, never()).save(any());
+        verify(refreshTokenRepository, never()).revokeAllByUserId(anyLong(), any());
+    }
+
+    @Test
+    void forgotPassword_emailDeliveryFails_returnsGenericSuccessResponseWithoutThrowing() {
+        when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
+        when(tokenRepository.findFirstByUserIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.empty());
+        doThrow(new EmailDeliveryException("SMTP connection timed out"))
+                .when(emailService)
+                .sendPasswordResetEmail(anyString(), anyString());
+
+        ForgotPasswordResponse response = passwordResetService.forgotPassword(
+                new ForgotPasswordRequest("john@example.com")
+        );
+
+        assertNotNull(response);
+        assertEquals(
+                "If an account exists with this email address, a password reset link has been sent.",
+                response.message()
+        );
+        assertNull(response.devResetLink());
+        verify(tokenRepository).save(any(PasswordResetToken.class));
+    }
+
+    @Test
+    void forgotPassword_transactionCommitFails_emailNeverDispatched() {
+        when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
+        when(tokenRepository.findFirstByUserIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.empty());
+
+        PlatformTransactionManager commitFailingTxManager = new AbstractPlatformTransactionManager() {
+            @Override
+            protected Object doGetTransaction() {
+                return new Object();
+            }
+
+            @Override
+            protected void doBegin(Object transaction, TransactionDefinition definition) {
+                // Transaction begins normally
+            }
+
+            @Override
+            protected void doCommit(DefaultTransactionStatus status) {
+                throw new TransactionSystemException("Simulated commit failure: connection dropped or constraint failed at commit");
+            }
+
+            @Override
+            protected void doRollback(DefaultTransactionStatus status) {
+                // Rollback invoked
+            }
+        };
+
+        TransactionTemplate realTransactionTemplate = new TransactionTemplate(commitFailingTxManager);
+
+        PasswordResetService serviceWithFailingCommit = new PasswordResetService(
+                userRepository,
+                tokenRepository,
+                refreshTokenRepository,
+                passwordEncoder,
+                emailService,
+                entityManager,
+                "http://localhost:5173",
+                false,
+                realTransactionTemplate
+        );
+
+        assertThrows(
+                TransactionSystemException.class,
+                () -> serviceWithFailingCommit.forgotPassword(new ForgotPasswordRequest("john@example.com"))
+        );
+
+        verify(entityManager).getReference(User.class, 1L);
+        verify(tokenRepository).save(any(PasswordResetToken.class));
+        verify(emailService, never()).sendPasswordResetEmail(anyString(), anyString());
+    }
+
+    @Test
+    void forgotPassword_tokenCommittedBeforeEmailDispatched() {
+        when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
+        when(tokenRepository.findFirstByUserIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.empty());
+
+        ForgotPasswordResponse response = passwordResetService.forgotPassword(
+                new ForgotPasswordRequest("john@example.com")
+        );
+
+        assertNotNull(response);
+        InOrder inOrder = inOrder(refreshTokenRepository, tokenRepository, entityManager, emailService);
+        inOrder.verify(refreshTokenRepository).lockUserTokens(1L);
+        inOrder.verify(tokenRepository).findFirstByUserIdOrderByCreatedAtDesc(1L);
+        inOrder.verify(tokenRepository).invalidateActiveTokensForUser(eq(1L), any(Instant.class));
+        inOrder.verify(entityManager).getReference(User.class, 1L);
+        inOrder.verify(tokenRepository).save(any(PasswordResetToken.class));
+        inOrder.verify(emailService).sendPasswordResetEmail(eq("john@example.com"), contains("http://localhost:5173/reset-password?token="));
     }
 }

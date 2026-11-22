@@ -20,6 +20,15 @@ export default mergeConfig(
         },
       },
     },
+    preview: {
+      port: 4173,
+      proxy: {
+        '/api': {
+          target: 'http://localhost:8080',
+          changeOrigin: true,
+        },
+      },
+    },
   }),
   defineVitestConfig({
     test: {

@@ -243,7 +243,29 @@ class AuthControllerSecurityTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value(
-                        "If an account exists with this email address, a password reset link has been sent."));
+                        "If an account exists with this email address, a password reset link has been sent."))
+                .andExpect(jsonPath("$.devResetLink").doesNotExist());
+    }
+
+    @Test
+    void forgotPasswordEndpointIncludesDevResetLinkWhenPresent() throws Exception {
+
+        when(passwordResetService.forgotPassword(any(ForgotPasswordRequest.class)))
+                .thenReturn(new ForgotPasswordResponse(
+                        "If an account exists with this email address, a password reset link has been sent.",
+                        "http://localhost:5173/reset-password?token=mock-dev-token"));
+
+        mockMvc.perform(post("/api/auth/forgot-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "email": "user@example.com"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value(
+                        "If an account exists with this email address, a password reset link has been sent."))
+                .andExpect(jsonPath("$.devResetLink").value("http://localhost:5173/reset-password?token=mock-dev-token"));
     }
 
     @Test

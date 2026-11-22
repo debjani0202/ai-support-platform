@@ -14,6 +14,7 @@ export function ForgotPasswordPage() {
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [devResetLink, setDevResetLink] = useState<string | null>(null);
 
   const {
     register,
@@ -36,6 +37,7 @@ export function ForgotPasswordPage() {
 
       setIsSubmitted(true);
       setSuccessMessage(response.message || 'If an account exists with this email address, a password reset link has been sent.');
+      setDevResetLink(response.devResetLink && response.devResetLink.trim() !== '' ? response.devResetLink : null);
       toast.success('Password reset instructions sent');
     } catch (err: unknown) {
       const apiErr = err as {
@@ -68,6 +70,27 @@ export function ForgotPasswordPage() {
               <p className="text-emerald-700 leading-relaxed">{successMessage}</p>
             </div>
           </div>
+
+          {devResetLink && (
+            <div
+              data-testid="dev-reset-panel"
+              className="rounded-lg bg-amber-50 border border-amber-200/80 p-4 space-y-2 text-xs text-amber-900"
+            >
+              <p className="font-semibold text-amber-900">[Local Dev] Simulated Email Dispatch</p>
+              <p className="text-amber-700 leading-relaxed">
+                Since no SMTP server is configured, use the simulated link below:
+              </p>
+              <div className="pt-1">
+                <a
+                  href={devResetLink}
+                  data-testid="dev-reset-link"
+                  className="font-medium text-blue-600 hover:text-blue-500 hover:underline break-all inline-flex items-center gap-1"
+                >
+                  Complete Password Reset &rarr;
+                </a>
+              </div>
+            </div>
+          )}
 
           <div className="pt-2">
             <Link to="/login" className="block w-full">

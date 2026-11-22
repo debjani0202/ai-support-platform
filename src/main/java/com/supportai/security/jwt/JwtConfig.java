@@ -28,7 +28,22 @@ public class JwtConfig {
     public SecretKey jwtSecretKey(
             @Value("${app.jwt.secret}") String secret) {
 
-        byte[] decodedSecret = Base64.getDecoder().decode(secret);
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalArgumentException("JWT secret must not be null or blank");
+        }
+
+        byte[] decodedSecret;
+        try {
+            decodedSecret = Base64.getDecoder().decode(secret.trim());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("JWT secret must be a valid Base64-encoded string", e);
+        }
+
+        if (decodedSecret.length < 32) {
+            throw new IllegalArgumentException(
+                    "JWT HMAC-SHA256 secret key must be at least 256 bits (32 bytes), but got " + decodedSecret.length + " bytes"
+            );
+        }
 
         return new SecretKeySpec(
                 decodedSecret,

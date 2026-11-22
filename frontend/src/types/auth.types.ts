@@ -50,6 +50,7 @@ export interface ForgotPasswordRequest {
 
 export interface ForgotPasswordResponse {
   message: string;
+  devResetLink?: string;
 }
 
 export interface VerifyResetTokenResponse {

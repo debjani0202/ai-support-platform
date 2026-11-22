@@ -1,6 +1,7 @@
 package com.supportai.security.jwt;
 
 import java.time.Instant;
+import java.util.Base64;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -15,7 +16,10 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtException;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class JwtConfigTest {
 
@@ -160,5 +164,63 @@ class JwtConfigTest {
         return encoder.encode(
                 JwtEncoderParameters.from(header, claims.build())
         ).getTokenValue();
+    }
+
+    @Test
+    void jwtSecretKey_rejectsKeyShorterThan32Bytes() {
+        byte[] shortBytes = new byte[31];
+        String shortBase64 = Base64.getEncoder().encodeToString(shortBytes);
+
+        IllegalArgumentException ex = assertThrows(
+                IllegalArgumentException.class,
+                () -> jwtConfig.jwtSecretKey(shortBase64)
+        );
+
+        assertTrue(ex.getMessage().contains("must be at least 256 bits (32 bytes)"));
+        assertTrue(ex.getMessage().contains("31 bytes"));
+    }
+
+    @Test
+    void jwtSecretKey_acceptsKeyOf32Bytes() {
+        byte[] validBytes = new byte[32];
+        for (int i = 0; i < 32; i++) {
+            validBytes[i] = (byte) (i + 1);
+        }
+        String validBase64 = Base64.getEncoder().encodeToString(validBytes);
+
+        SecretKey key = jwtConfig.jwtSecretKey(validBase64);
+
+        assertNotNull(key);
+        assertEquals("HmacSHA256", key.getAlgorithm());
+        assertEquals(32, key.getEncoded().length);
+    }
+
+    @Test
+    void jwtSecretKey_acceptsKeyGreaterThan32Bytes() {
+        byte[] longBytes = new byte[64];
+        String longBase64 = Base64.getEncoder().encodeToString(longBytes);
+
+        SecretKey key = jwtConfig.jwtSecretKey(longBase64);
+
+        assertNotNull(key);
+        assertEquals(64, key.getEncoded().length);
+    }
+
+    @Test
+    void jwtSecretKey_rejectsNullOrBlankOrInvalidBase64() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> jwtConfig.jwtSecretKey(null)
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> jwtConfig.jwtSecretKey("   ")
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> jwtConfig.jwtSecretKey("!!!not-valid-base64???")
+        );
     }
 }

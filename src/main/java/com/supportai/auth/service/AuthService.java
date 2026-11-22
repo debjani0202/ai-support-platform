@@ -18,10 +18,22 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.supportai.exception.RateLimitExceededException;
+import com.supportai.rate.RateLimitRegistry;
+import com.supportai.rate.RateLimitResult;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 
 @Service
 public class AuthService {
+
+        private static final int MAX_LOGIN_FAILURES = 5;
+        private static final long LOGIN_FAILURE_WINDOW_NANOS = Duration.ofMinutes(15).toNanos();
+        private static final String DUMMY_BCRYPT_HASH = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
         private final UserRepository userRepository;
         private final PasswordEncoder passwordEncoder;
@@ -29,6 +41,7 @@ public class AuthService {
         private final RefreshTokenService refreshTokenService;
         private final RefreshTokenRepository refreshTokenRepository;
         private final EntityManager entityManager;
+        private final RateLimitRegistry accountRateLimitRegistry;
 
         public AuthService(
                         UserRepository userRepository,
@@ -37,12 +50,25 @@ public class AuthService {
                         RefreshTokenService refreshTokenService,
                         RefreshTokenRepository refreshTokenRepository,
                         EntityManager entityManager) {
+                this(userRepository, passwordEncoder, jwtService, refreshTokenService, refreshTokenRepository, entityManager, null);
+        }
+
+        @Autowired
+        public AuthService(
+                        UserRepository userRepository,
+                        PasswordEncoder passwordEncoder,
+                        JwtService jwtService,
+                        RefreshTokenService refreshTokenService,
+                        RefreshTokenRepository refreshTokenRepository,
+                        EntityManager entityManager,
+                        @Autowired(required = false) @Qualifier("accountRateLimitRegistry") RateLimitRegistry accountRateLimitRegistry) {
                 this.userRepository = userRepository;
                 this.passwordEncoder = passwordEncoder;
                 this.jwtService = jwtService;
                 this.refreshTokenService = refreshTokenService;
                 this.refreshTokenRepository = refreshTokenRepository;
                 this.entityManager = entityManager;
+                this.accountRateLimitRegistry = accountRateLimitRegistry;
         }
 
         @Transactional
@@ -79,9 +105,40 @@ public class AuthService {
                                 .trim()
                                 .toLowerCase();
 
-                User user = userRepository.findByEmail(email)
-                                .orElseThrow(() -> new IllegalArgumentException(
-                                                "Invalid email or password"));
+                String accountKey = "ACCT:login:" + email;
+
+                // Pre-auth account failure rate limit check
+                if (accountRateLimitRegistry != null) {
+                        RateLimitResult throttleCheck = accountRateLimitRegistry.isThrottled(
+                                        accountKey,
+                                        MAX_LOGIN_FAILURES,
+                                        LOGIN_FAILURE_WINDOW_NANOS
+                        );
+                        if (!throttleCheck.isAllowed()) {
+                                throw new RateLimitExceededException(
+                                                "Too many failed login attempts for this account. Please try again later.",
+                                                throttleCheck.retryAfterSeconds()
+                                );
+                        }
+                }
+
+                Optional<User> userOpt = userRepository.findByEmail(email);
+
+                if (userOpt.isEmpty()) {
+                        // Execute constant-time dummy BCrypt hash verification to prevent user enumeration
+                        passwordEncoder.matches(request.password(), DUMMY_BCRYPT_HASH);
+                        if (accountRateLimitRegistry != null) {
+                                accountRateLimitRegistry.recordFailure(
+                                                accountKey,
+                                                MAX_LOGIN_FAILURES,
+                                                LOGIN_FAILURE_WINDOW_NANOS
+                                );
+                        }
+                        throw new IllegalArgumentException(
+                                        "Invalid email or password");
+                }
+
+                User user = userOpt.get();
 
                 // Step 1: Check the password before acquiring the database lock.
                 String initialPasswordHash = user.getPassword();
@@ -89,8 +146,20 @@ public class AuthService {
                 if (!passwordEncoder.matches(
                                 request.password(),
                                 initialPasswordHash)) {
+                        if (accountRateLimitRegistry != null) {
+                                accountRateLimitRegistry.recordFailure(
+                                                accountKey,
+                                                MAX_LOGIN_FAILURES,
+                                                LOGIN_FAILURE_WINDOW_NANOS
+                                );
+                        }
                         throw new IllegalArgumentException(
                                         "Invalid email or password");
+                }
+
+                // Successful authentication: reset failure counter for this account
+                if (accountRateLimitRegistry != null) {
+                        accountRateLimitRegistry.reset(accountKey);
                 }
 
                 // Step 2: Acquire the user-level advisory lock.

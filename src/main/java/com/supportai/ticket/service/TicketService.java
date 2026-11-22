@@ -335,25 +335,44 @@ public class TicketService {
         TicketCategory oldCategory = ticket.getCategory();
         TicketPriority oldPriority = ticket.getPriority();
 
-        // Customers may edit ticket details but cannot change status.
-        if (currentUserRole == Role.CUSTOMER
-                && !Objects.equals(ticket.getStatus(), request.status())) {
-            throw new ForbiddenException(
-                    "Customers cannot change ticket status"
-            );
+        // Pre-mutation validation for CUSTOMER
+        if (currentUserRole == Role.CUSTOMER) {
+            // Prohibit editing CLOSED tickets (OPEN, IN_PROGRESS, RESOLVED are permitted)
+            if ("CLOSED".equalsIgnoreCase(oldStatus)) {
+                throw new ForbiddenException("Customers cannot edit closed tickets");
+            }
+
+            // Prohibit status alteration
+            if (!Objects.equals(oldStatus, request.status())) {
+                throw new ForbiddenException("Customers cannot change ticket status");
+            }
+
+            // Prohibit category alteration in either direction (including null <-> non-null)
+            if (!Objects.equals(oldCategory, request.category())) {
+                throw new ForbiddenException("Customers cannot change ticket category");
+            }
+
+            // Prohibit priority alteration
+            if (!Objects.equals(oldPriority, request.priority())) {
+                throw new ForbiddenException("Customers cannot change ticket priority");
+            }
+
+            // Customers may change only title and description
+            ticket.setTitle(request.title());
+            ticket.setDescription(request.description());
         }
 
-        ticket.setTitle(request.title());
-        ticket.setDescription(request.description());
-        if (request.category() != null) {
-            ticket.setCategory(request.category());
-        }
-
-        ticket.setPriority(request.priority());
-
-        // Only agents and administrators can change ticket status.
+        // Permitted AGENT and ADMIN behavior preserved intact
         if (currentUserRole == Role.AGENT
                 || currentUserRole == Role.ADMIN) {
+            ticket.setTitle(request.title());
+            ticket.setDescription(request.description());
+            if (request.category() != null) {
+                ticket.setCategory(request.category());
+            }
+
+            ticket.setPriority(request.priority());
+
             validateStatusTransition(oldStatus, request.status());
             ticket.setStatus(request.status());
         }

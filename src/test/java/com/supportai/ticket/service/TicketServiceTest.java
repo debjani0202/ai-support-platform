@@ -1012,7 +1012,7 @@ void customerShouldGetOnlyTheirOwnTickets() {
                 "Updated Description",
                 "OPEN",
                 null,
-                TicketPriority.HIGH
+                TicketPriority.LOW
         );
 
         // Act
@@ -1028,7 +1028,7 @@ void customerShouldGetOnlyTheirOwnTickets() {
         assertEquals("Updated Description", response.description());
         assertEquals("OPEN", response.status());
         assertNull(response.category(), "Category should remain null when request category is null");
-        assertEquals(TicketPriority.HIGH, response.priority());
+        assertEquals(TicketPriority.LOW, response.priority());
 
         verify(ticketRepository).save(ticket);
         verifyNoInteractions(categoryClassifier);
@@ -1098,10 +1098,13 @@ void customerShouldGetOnlyTheirOwnTickets() {
     void updateTicketShouldPreserveExistingCategoryWhenRequestCategoryIsNull() {
         // Arrange
         Long ticketId = 103L;
-        Long customerId = 10L;
+        Long adminId = 1L;
 
-        User customer = mock(User.class);
-        when(customer.getId()).thenReturn(customerId);
+        User admin = mock(User.class);
+        when(admin.getId()).thenReturn(adminId);
+
+        User creator = mock(User.class);
+        when(creator.getId()).thenReturn(10L);
 
         Ticket ticket = new Ticket(
                 "Payment Failure",
@@ -1110,12 +1113,12 @@ void customerShouldGetOnlyTheirOwnTickets() {
         );
         ticket.setCategory(TicketCategory.PAYMENT);
         ticket.setPriority(TicketPriority.MEDIUM);
-        ticket.setCreatedBy(customer);
+        ticket.setCreatedBy(creator);
 
         when(ticketRepository.findById(ticketId))
                 .thenReturn(Optional.of(ticket));
-        when(userRepository.findById(customerId))
-                .thenReturn(Optional.of(customer));
+        when(userRepository.findById(adminId))
+                .thenReturn(Optional.of(admin));
         when(ticketRepository.save(any(Ticket.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -1131,8 +1134,8 @@ void customerShouldGetOnlyTheirOwnTickets() {
         TicketResponse response = ticketService.updateTicket(
                 ticketId,
                 request,
-                customerId,
-                Role.CUSTOMER
+                adminId,
+                Role.ADMIN
         );
 
         // Assert
@@ -1149,10 +1152,13 @@ void customerShouldGetOnlyTheirOwnTickets() {
     void updateTicketShouldUpdateCategoryWhenExplicitlyProvided() {
         // Arrange
         Long ticketId = 104L;
-        Long customerId = 10L;
+        Long adminId = 1L;
 
-        User customer = mock(User.class);
-        when(customer.getId()).thenReturn(customerId);
+        User admin = mock(User.class);
+        when(admin.getId()).thenReturn(adminId);
+
+        User creator = mock(User.class);
+        when(creator.getId()).thenReturn(10L);
 
         Ticket ticket = new Ticket(
                 "App Crash",
@@ -1161,12 +1167,12 @@ void customerShouldGetOnlyTheirOwnTickets() {
         );
         ticket.setCategory(TicketCategory.GENERAL_QUERY);
         ticket.setPriority(TicketPriority.LOW);
-        ticket.setCreatedBy(customer);
+        ticket.setCreatedBy(creator);
 
         when(ticketRepository.findById(ticketId))
                 .thenReturn(Optional.of(ticket));
-        when(userRepository.findById(customerId))
-                .thenReturn(Optional.of(customer));
+        when(userRepository.findById(adminId))
+                .thenReturn(Optional.of(admin));
         when(ticketRepository.save(any(Ticket.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -1182,8 +1188,8 @@ void customerShouldGetOnlyTheirOwnTickets() {
         TicketResponse response = ticketService.updateTicket(
                 ticketId,
                 request,
-                customerId,
-                Role.CUSTOMER
+                adminId,
+                Role.ADMIN
         );
 
         // Assert
@@ -1277,18 +1283,21 @@ void customerShouldGetOnlyTheirOwnTickets() {
     @Test
     void updateTicket_shouldRecordCategoryChangedAuditEventWhenCategoryChanges() {
         Long ticketId = 203L;
-        Long customerId = 10L;
+        Long adminId = 1L;
 
-        User customer = mock(User.class);
-        when(customer.getId()).thenReturn(customerId);
+        User admin = mock(User.class);
+        when(admin.getId()).thenReturn(adminId);
+
+        User creator = mock(User.class);
+        when(creator.getId()).thenReturn(10L);
 
         Ticket ticket = new Ticket("Same Title", "Same Description", "OPEN");
         ticket.setCategory(TicketCategory.GENERAL_QUERY);
         ticket.setPriority(TicketPriority.MEDIUM);
-        ticket.setCreatedBy(customer);
+        ticket.setCreatedBy(creator);
 
         when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
-        when(userRepository.findById(customerId)).thenReturn(Optional.of(customer));
+        when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
         when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UpdateTicketRequest request = new UpdateTicketRequest(
@@ -1299,11 +1308,11 @@ void customerShouldGetOnlyTheirOwnTickets() {
                 TicketPriority.MEDIUM
         );
 
-        ticketService.updateTicket(ticketId, request, customerId, Role.CUSTOMER);
+        ticketService.updateTicket(ticketId, request, adminId, Role.ADMIN);
 
         verify(auditLogService).recordAction(
                 eq(ticket),
-                eq(customer),
+                eq(admin),
                 eq("CATEGORY_CHANGED"),
                 eq("GENERAL_QUERY"),
                 eq("PAYMENT")
@@ -1317,18 +1326,21 @@ void customerShouldGetOnlyTheirOwnTickets() {
     @Test
     void updateTicket_shouldRecordPriorityChangedAuditEventWhenPriorityChanges() {
         Long ticketId = 204L;
-        Long customerId = 10L;
+        Long adminId = 1L;
 
-        User customer = mock(User.class);
-        when(customer.getId()).thenReturn(customerId);
+        User admin = mock(User.class);
+        when(admin.getId()).thenReturn(adminId);
+
+        User creator = mock(User.class);
+        when(creator.getId()).thenReturn(10L);
 
         Ticket ticket = new Ticket("Same Title", "Same Description", "OPEN");
         ticket.setCategory(TicketCategory.GENERAL_QUERY);
         ticket.setPriority(TicketPriority.LOW);
-        ticket.setCreatedBy(customer);
+        ticket.setCreatedBy(creator);
 
         when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
-        when(userRepository.findById(customerId)).thenReturn(Optional.of(customer));
+        when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
         when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UpdateTicketRequest request = new UpdateTicketRequest(
@@ -1339,11 +1351,11 @@ void customerShouldGetOnlyTheirOwnTickets() {
                 TicketPriority.URGENT
         );
 
-        ticketService.updateTicket(ticketId, request, customerId, Role.CUSTOMER);
+        ticketService.updateTicket(ticketId, request, adminId, Role.ADMIN);
 
         verify(auditLogService).recordAction(
                 eq(ticket),
-                eq(customer),
+                eq(admin),
                 eq("PRIORITY_CHANGED"),
                 eq("LOW"),
                 eq("URGENT")
@@ -1549,5 +1561,560 @@ void customerShouldGetOnlyTheirOwnTickets() {
         assertThrows(ForbiddenException.class, () ->
                 ticketService.getTicketStats(1L, null)
         );
+    }
+
+    @Test
+    void updateTicket_asCustomer_whenCategoryChangedToAnotherValue_throwsForbiddenException_withoutMutations() {
+        Long ticketId = 301L;
+        Long customerId = 5L;
+
+        User customer = mock(User.class);
+        when(customer.getId()).thenReturn(customerId);
+
+        Ticket ticket = new Ticket("Current Title", "Current Description", "OPEN");
+        ticket.setCategory(TicketCategory.ACCOUNT_ACCESS);
+        ticket.setPriority(TicketPriority.MEDIUM);
+        ticket.setCreatedBy(customer);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "New Title",
+                "New Description",
+                "OPEN",
+                TicketCategory.PAYMENT,
+                TicketPriority.MEDIUM
+        );
+
+        ForbiddenException ex = assertThrows(
+                ForbiddenException.class,
+                () -> ticketService.updateTicket(ticketId, request, customerId, Role.CUSTOMER)
+        );
+
+        assertEquals("Customers cannot change ticket category", ex.getMessage());
+        assertEquals("Current Title", ticket.getTitle());
+        assertEquals("Current Description", ticket.getDescription());
+        assertEquals(TicketCategory.ACCOUNT_ACCESS, ticket.getCategory());
+        verify(ticketRepository, never()).save(any(Ticket.class));
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void updateTicket_asCustomer_whenExistingCategoryClearedToNull_throwsForbiddenException_withoutMutations() {
+        Long ticketId = 302L;
+        Long customerId = 5L;
+
+        User customer = mock(User.class);
+        when(customer.getId()).thenReturn(customerId);
+
+        Ticket ticket = new Ticket("Current Title", "Current Description", "OPEN");
+        ticket.setCategory(TicketCategory.ACCOUNT_ACCESS);
+        ticket.setPriority(TicketPriority.MEDIUM);
+        ticket.setCreatedBy(customer);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "New Title",
+                "New Description",
+                "OPEN",
+                null,
+                TicketPriority.MEDIUM
+        );
+
+        ForbiddenException ex = assertThrows(
+                ForbiddenException.class,
+                () -> ticketService.updateTicket(ticketId, request, customerId, Role.CUSTOMER)
+        );
+
+        assertEquals("Customers cannot change ticket category", ex.getMessage());
+        assertEquals(TicketCategory.ACCOUNT_ACCESS, ticket.getCategory());
+        verify(ticketRepository, never()).save(any(Ticket.class));
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void updateTicket_asCustomer_whenNullCategoryChangedToNonNull_throwsForbiddenException_withoutMutations() {
+        Long ticketId = 303L;
+        Long customerId = 5L;
+
+        User customer = mock(User.class);
+        when(customer.getId()).thenReturn(customerId);
+
+        Ticket ticket = new Ticket("Current Title", "Current Description", "OPEN");
+        ticket.setCategory(null);
+        ticket.setPriority(TicketPriority.MEDIUM);
+        ticket.setCreatedBy(customer);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "New Title",
+                "New Description",
+                "OPEN",
+                TicketCategory.ACCOUNT_ACCESS,
+                TicketPriority.MEDIUM
+        );
+
+        ForbiddenException ex = assertThrows(
+                ForbiddenException.class,
+                () -> ticketService.updateTicket(ticketId, request, customerId, Role.CUSTOMER)
+        );
+
+        assertEquals("Customers cannot change ticket category", ex.getMessage());
+        assertNull(ticket.getCategory());
+        verify(ticketRepository, never()).save(any(Ticket.class));
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void updateTicket_asCustomer_whenCategoryUnchanged_allowsTitleAndDescriptionUpdate() {
+        Long ticketId = 304L;
+        Long customerId = 5L;
+
+        User customer = mock(User.class);
+        when(customer.getId()).thenReturn(customerId);
+
+        Ticket ticket = new Ticket("Old Title", "Old Description", "OPEN");
+        ticket.setCategory(TicketCategory.ACCOUNT_ACCESS);
+        ticket.setPriority(TicketPriority.MEDIUM);
+        ticket.setCreatedBy(customer);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+        when(userRepository.findById(customerId)).thenReturn(Optional.of(customer));
+        when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "Updated Title",
+                "Updated Description",
+                "OPEN",
+                TicketCategory.ACCOUNT_ACCESS,
+                TicketPriority.MEDIUM
+        );
+
+        TicketResponse response = ticketService.updateTicket(ticketId, request, customerId, Role.CUSTOMER);
+
+        assertEquals("Updated Title", response.title());
+        assertEquals("Updated Description", response.description());
+        assertEquals(TicketCategory.ACCOUNT_ACCESS, ticket.getCategory());
+        verify(ticketRepository).save(ticket);
+        verify(auditLogService).recordAction(eq(ticket), eq(customer), eq("TITLE_CHANGED"), eq("Old Title"), eq("Updated Title"));
+        verify(auditLogService).recordAction(eq(ticket), eq(customer), eq("DESCRIPTION_CHANGED"), eq("Old Description"), eq("Updated Description"));
+    }
+
+    @Test
+    void updateTicket_asCustomer_whenCategoryRemainsNull_allowsTitleAndDescriptionUpdate() {
+        Long ticketId = 305L;
+        Long customerId = 5L;
+
+        User customer = mock(User.class);
+        when(customer.getId()).thenReturn(customerId);
+
+        Ticket ticket = new Ticket("Old Title", "Old Description", "OPEN");
+        ticket.setCategory(null);
+        ticket.setPriority(TicketPriority.MEDIUM);
+        ticket.setCreatedBy(customer);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+        when(userRepository.findById(customerId)).thenReturn(Optional.of(customer));
+        when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "Updated Title",
+                "Updated Description",
+                "OPEN",
+                null,
+                TicketPriority.MEDIUM
+        );
+
+        TicketResponse response = ticketService.updateTicket(ticketId, request, customerId, Role.CUSTOMER);
+
+        assertEquals("Updated Title", response.title());
+        assertEquals("Updated Description", response.description());
+        assertNull(ticket.getCategory());
+        verify(ticketRepository).save(ticket);
+        verify(auditLogService).recordAction(eq(ticket), eq(customer), eq("TITLE_CHANGED"), eq("Old Title"), eq("Updated Title"));
+    }
+
+    @Test
+    void updateTicket_asCustomer_whenPriorityAltered_throwsForbiddenException_withoutMutations() {
+        Long ticketId = 306L;
+        Long customerId = 5L;
+
+        User customer = mock(User.class);
+        when(customer.getId()).thenReturn(customerId);
+
+        Ticket ticket = new Ticket("Current Title", "Current Description", "OPEN");
+        ticket.setCategory(TicketCategory.ACCOUNT_ACCESS);
+        ticket.setPriority(TicketPriority.MEDIUM);
+        ticket.setCreatedBy(customer);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "New Title",
+                "New Description",
+                "OPEN",
+                TicketCategory.ACCOUNT_ACCESS,
+                TicketPriority.HIGH
+        );
+
+        ForbiddenException ex = assertThrows(
+                ForbiddenException.class,
+                () -> ticketService.updateTicket(ticketId, request, customerId, Role.CUSTOMER)
+        );
+
+        assertEquals("Customers cannot change ticket priority", ex.getMessage());
+        assertEquals(TicketPriority.MEDIUM, ticket.getPriority());
+        verify(ticketRepository, never()).save(any(Ticket.class));
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void updateTicket_asCustomer_whenStatusAltered_throwsForbiddenException_withoutMutations() {
+        Long ticketId = 307L;
+        Long customerId = 5L;
+
+        User customer = mock(User.class);
+        when(customer.getId()).thenReturn(customerId);
+
+        Ticket ticket = new Ticket("Current Title", "Current Description", "OPEN");
+        ticket.setCategory(TicketCategory.ACCOUNT_ACCESS);
+        ticket.setPriority(TicketPriority.MEDIUM);
+        ticket.setCreatedBy(customer);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "New Title",
+                "New Description",
+                "IN_PROGRESS",
+                TicketCategory.ACCOUNT_ACCESS,
+                TicketPriority.MEDIUM
+        );
+
+        ForbiddenException ex = assertThrows(
+                ForbiddenException.class,
+                () -> ticketService.updateTicket(ticketId, request, customerId, Role.CUSTOMER)
+        );
+
+        assertEquals("Customers cannot change ticket status", ex.getMessage());
+        assertEquals("OPEN", ticket.getStatus());
+        verify(ticketRepository, never()).save(any(Ticket.class));
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void updateTicket_asCustomer_whenTicketIsClosed_throwsForbiddenException_withoutMutations() {
+        Long ticketId = 308L;
+        Long customerId = 5L;
+
+        User customer = mock(User.class);
+        when(customer.getId()).thenReturn(customerId);
+
+        Ticket ticket = new Ticket("Current Title", "Current Description", "CLOSED");
+        ticket.setCategory(TicketCategory.ACCOUNT_ACCESS);
+        ticket.setPriority(TicketPriority.MEDIUM);
+        ticket.setCreatedBy(customer);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "New Title",
+                "New Description",
+                "CLOSED",
+                TicketCategory.ACCOUNT_ACCESS,
+                TicketPriority.MEDIUM
+        );
+
+        ForbiddenException ex = assertThrows(
+                ForbiddenException.class,
+                () -> ticketService.updateTicket(ticketId, request, customerId, Role.CUSTOMER)
+        );
+
+        assertEquals("Customers cannot edit closed tickets", ex.getMessage());
+        assertEquals("Current Title", ticket.getTitle());
+        assertEquals("Current Description", ticket.getDescription());
+        verify(ticketRepository, never()).save(any(Ticket.class));
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void updateTicket_asCustomer_onAnotherCustomerTicket_throwsForbiddenException_withoutMutations() {
+        Long ticketId = 309L;
+        Long ownerId = 4L;
+        Long nonOwnerCustomerId = 5L;
+
+        User owner = mock(User.class);
+        when(owner.getId()).thenReturn(ownerId);
+
+        Ticket ticket = new Ticket("Owner Title", "Owner Description", "OPEN");
+        ticket.setCategory(TicketCategory.ACCOUNT_ACCESS);
+        ticket.setPriority(TicketPriority.MEDIUM);
+        ticket.setCreatedBy(owner);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "Hacked Title",
+                "Hacked Description",
+                "OPEN",
+                TicketCategory.ACCOUNT_ACCESS,
+                TicketPriority.MEDIUM
+        );
+
+        ForbiddenException ex = assertThrows(
+                ForbiddenException.class,
+                () -> ticketService.updateTicket(ticketId, request, nonOwnerCustomerId, Role.CUSTOMER)
+        );
+
+        assertEquals("You are not allowed to access this ticket", ex.getMessage());
+        assertEquals("Owner Title", ticket.getTitle());
+        verify(ticketRepository, never()).save(any(Ticket.class));
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void updateTicket_asCustomer_whenTicketIsOpen_allowsTitleAndDescriptionUpdate() {
+        Long ticketId = 310L;
+        Long customerId = 5L;
+
+        User customer = mock(User.class);
+        when(customer.getId()).thenReturn(customerId);
+
+        Ticket ticket = new Ticket("Initial Open Title", "Initial Open Description", "OPEN");
+        ticket.setCategory(TicketCategory.TECHNICAL_ISSUE);
+        ticket.setPriority(TicketPriority.LOW);
+        ticket.setCreatedBy(customer);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+        when(userRepository.findById(customerId)).thenReturn(Optional.of(customer));
+        when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "Updated Open Title",
+                "Updated Open Description",
+                "OPEN",
+                TicketCategory.TECHNICAL_ISSUE,
+                TicketPriority.LOW
+        );
+
+        TicketResponse response = ticketService.updateTicket(ticketId, request, customerId, Role.CUSTOMER);
+
+        assertEquals("Updated Open Title", response.title());
+        assertEquals("Updated Open Description", response.description());
+        assertEquals("OPEN", response.status());
+        verify(ticketRepository).save(ticket);
+        verify(auditLogService).recordAction(eq(ticket), eq(customer), eq("TITLE_CHANGED"), eq("Initial Open Title"), eq("Updated Open Title"));
+        verify(auditLogService).recordAction(eq(ticket), eq(customer), eq("DESCRIPTION_CHANGED"), eq("Initial Open Description"), eq("Updated Open Description"));
+    }
+
+    @Test
+    void updateTicket_asCustomer_whenTicketIsInProgress_allowsTitleAndDescriptionUpdate() {
+        Long ticketId = 311L;
+        Long customerId = 5L;
+
+        User customer = mock(User.class);
+        when(customer.getId()).thenReturn(customerId);
+
+        Ticket ticket = new Ticket("Initial InProgress Title", "Initial InProgress Description", "IN_PROGRESS");
+        ticket.setCategory(TicketCategory.BUG_REPORT);
+        ticket.setPriority(TicketPriority.HIGH);
+        ticket.setCreatedBy(customer);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+        when(userRepository.findById(customerId)).thenReturn(Optional.of(customer));
+        when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "Updated InProgress Title",
+                "Updated InProgress Description",
+                "IN_PROGRESS",
+                TicketCategory.BUG_REPORT,
+                TicketPriority.HIGH
+        );
+
+        TicketResponse response = ticketService.updateTicket(ticketId, request, customerId, Role.CUSTOMER);
+
+        assertEquals("Updated InProgress Title", response.title());
+        assertEquals("Updated InProgress Description", response.description());
+        assertEquals("IN_PROGRESS", response.status());
+        verify(ticketRepository).save(ticket);
+        verify(auditLogService).recordAction(eq(ticket), eq(customer), eq("TITLE_CHANGED"), eq("Initial InProgress Title"), eq("Updated InProgress Title"));
+        verify(auditLogService).recordAction(eq(ticket), eq(customer), eq("DESCRIPTION_CHANGED"), eq("Initial InProgress Description"), eq("Updated InProgress Description"));
+    }
+
+    @Test
+    void updateTicket_asCustomer_whenTicketIsResolved_allowsTitleAndDescriptionUpdate() {
+        Long ticketId = 312L;
+        Long customerId = 5L;
+
+        User customer = mock(User.class);
+        when(customer.getId()).thenReturn(customerId);
+
+        Ticket ticket = new Ticket("Initial Resolved Title", "Initial Resolved Description", "RESOLVED");
+        ticket.setCategory(TicketCategory.FEATURE_REQUEST);
+        ticket.setPriority(TicketPriority.LOW);
+        ticket.setCreatedBy(customer);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+        when(userRepository.findById(customerId)).thenReturn(Optional.of(customer));
+        when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "Updated Resolved Title",
+                "Updated Resolved Description",
+                "RESOLVED",
+                TicketCategory.FEATURE_REQUEST,
+                TicketPriority.LOW
+        );
+
+        TicketResponse response = ticketService.updateTicket(ticketId, request, customerId, Role.CUSTOMER);
+
+        assertEquals("Updated Resolved Title", response.title());
+        assertEquals("Updated Resolved Description", response.description());
+        assertEquals("RESOLVED", response.status());
+        verify(ticketRepository).save(ticket);
+        verify(auditLogService).recordAction(eq(ticket), eq(customer), eq("TITLE_CHANGED"), eq("Initial Resolved Title"), eq("Updated Resolved Title"));
+        verify(auditLogService).recordAction(eq(ticket), eq(customer), eq("DESCRIPTION_CHANGED"), eq("Initial Resolved Description"), eq("Updated Resolved Description"));
+    }
+
+    @Test
+    void updateTicket_asAdmin_onClosedTicket_allowsTitleOrDescriptionUpdateWithoutStatusChange() {
+        Long ticketId = 313L;
+        Long adminId = 1L;
+
+        User admin = mock(User.class);
+        when(admin.getId()).thenReturn(adminId);
+
+        User creator = mock(User.class);
+        when(creator.getId()).thenReturn(10L);
+
+        Ticket ticket = new Ticket("Closed Title", "Closed Description", "CLOSED");
+        ticket.setCategory(TicketCategory.ACCOUNT_ACCESS);
+        ticket.setPriority(TicketPriority.MEDIUM);
+        ticket.setCreatedBy(creator);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+        when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
+        when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "Admin Appended Title",
+                "Admin Appended Description",
+                "CLOSED",
+                TicketCategory.ACCOUNT_ACCESS,
+                TicketPriority.MEDIUM
+        );
+
+        TicketResponse response = ticketService.updateTicket(ticketId, request, adminId, Role.ADMIN);
+
+        assertEquals("Admin Appended Title", response.title());
+        assertEquals("Admin Appended Description", response.description());
+        assertEquals("CLOSED", response.status());
+        verify(ticketRepository).save(ticket);
+        verify(auditLogService).recordAction(eq(ticket), eq(admin), eq("TITLE_CHANGED"), eq("Closed Title"), eq("Admin Appended Title"));
+    }
+
+    @Test
+    void updateTicket_asAgent_onAssignedClosedTicket_allowsTitleOrDescriptionUpdateWithoutStatusChange() {
+        Long ticketId = 314L;
+        Long agentId = 2L;
+
+        User agent = mock(User.class);
+        when(agent.getId()).thenReturn(agentId);
+
+        User creator = mock(User.class);
+        when(creator.getId()).thenReturn(10L);
+
+        Ticket ticket = new Ticket("Closed Title", "Closed Description", "CLOSED");
+        ticket.setCategory(TicketCategory.ACCOUNT_ACCESS);
+        ticket.setPriority(TicketPriority.MEDIUM);
+        ticket.setAssignedTo(agent);
+        ticket.setCreatedBy(creator);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+        when(userRepository.findById(agentId)).thenReturn(Optional.of(agent));
+        when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "Agent Appended Title",
+                "Agent Appended Description",
+                "CLOSED",
+                TicketCategory.ACCOUNT_ACCESS,
+                TicketPriority.MEDIUM
+        );
+
+        TicketResponse response = ticketService.updateTicket(ticketId, request, agentId, Role.AGENT);
+
+        assertEquals("Agent Appended Title", response.title());
+        assertEquals("Agent Appended Description", response.description());
+        assertEquals("CLOSED", response.status());
+        verify(ticketRepository).save(ticket);
+        verify(auditLogService).recordAction(eq(ticket), eq(agent), eq("TITLE_CHANGED"), eq("Closed Title"), eq("Agent Appended Title"));
+    }
+
+    @Test
+    void updateTicket_asAdmin_onClosedTicket_attemptingStatusChange_throwsIllegalArgumentException() {
+        Long ticketId = 315L;
+        Long adminId = 1L;
+
+        Ticket ticket = new Ticket("Closed Title", "Closed Description", "CLOSED");
+        ticket.setCategory(TicketCategory.ACCOUNT_ACCESS);
+        ticket.setPriority(TicketPriority.MEDIUM);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "Closed Title",
+                "Closed Description",
+                "OPEN",
+                TicketCategory.ACCOUNT_ACCESS,
+                TicketPriority.MEDIUM
+        );
+
+        IllegalArgumentException ex = assertThrows(
+                IllegalArgumentException.class,
+                () -> ticketService.updateTicket(ticketId, request, adminId, Role.ADMIN)
+        );
+
+        assertTrue(ex.getMessage().contains("Invalid ticket status transition"));
+        assertEquals("CLOSED", ticket.getStatus());
+        verify(ticketRepository, never()).save(any(Ticket.class));
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void updateTicket_asAgent_onAssignedClosedTicket_attemptingStatusChange_throwsIllegalArgumentException() {
+        Long ticketId = 316L;
+        Long agentId = 2L;
+
+        User agent = mock(User.class);
+        when(agent.getId()).thenReturn(agentId);
+
+        Ticket ticket = new Ticket("Closed Title", "Closed Description", "CLOSED");
+        ticket.setCategory(TicketCategory.ACCOUNT_ACCESS);
+        ticket.setPriority(TicketPriority.MEDIUM);
+        ticket.setAssignedTo(agent);
+
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "Closed Title",
+                "Closed Description",
+                "IN_PROGRESS",
+                TicketCategory.ACCOUNT_ACCESS,
+                TicketPriority.MEDIUM
+        );
+
+        IllegalArgumentException ex = assertThrows(
+                IllegalArgumentException.class,
+                () -> ticketService.updateTicket(ticketId, request, agentId, Role.AGENT)
+        );
+
+        assertTrue(ex.getMessage().contains("Invalid ticket status transition"));
+        assertEquals("CLOSED", ticket.getStatus());
+        verify(ticketRepository, never()).save(any(Ticket.class));
+        verifyNoInteractions(auditLogService);
     }
 }
