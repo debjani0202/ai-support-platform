@@ -16,6 +16,9 @@ import org.springframework.validation.annotation.Validated;
 public class AttachmentStorageProperties {
 
     @NotBlank
+    private String storageProvider = "local";
+
+    @NotBlank
     private String storageDir = "./uploads/attachments";
 
     @Positive
@@ -23,6 +26,14 @@ public class AttachmentStorageProperties {
 
     @Positive
     private int maxPerTicket = 20;
+
+    public String getStorageProvider() {
+        return storageProvider;
+    }
+
+    public void setStorageProvider(String storageProvider) {
+        this.storageProvider = storageProvider;
+    }
 
     public String getStorageDir() {
         return storageDir;
@@ -48,4 +59,3 @@ public class AttachmentStorageProperties {
         this.maxPerTicket = maxPerTicket;
     }
 }
-

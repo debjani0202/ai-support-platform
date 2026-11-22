@@ -25,20 +25,20 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class AttachmentStorageServiceTest {
+class LocalAttachmentStorageServiceTest {
 
     @TempDir
     Path tempDir;
 
     private Path storageRoot;
-    private AttachmentStorageService storageService;
+    private LocalAttachmentStorageService storageService;
 
     @BeforeEach
     void setUp() {
         storageRoot = tempDir.resolve("attachments-root").toAbsolutePath().normalize();
         AttachmentStorageProperties properties = new AttachmentStorageProperties();
         properties.setStorageDir(storageRoot.toString());
-        storageService = new AttachmentStorageService(properties);
+        storageService = new LocalAttachmentStorageService(properties);
     }
 
     @Test
@@ -186,7 +186,7 @@ class AttachmentStorageServiceTest {
 
         AttachmentStorageProperties symlinkProperties = new AttachmentStorageProperties();
         symlinkProperties.setStorageDir(symlinkRoot.toString());
-        AttachmentStorageService symlinkService = new AttachmentStorageService(symlinkProperties);
+        LocalAttachmentStorageService symlinkService = new LocalAttachmentStorageService(symlinkProperties);
 
         MockMultipartFile upload = new MockMultipartFile(
                 "file", "note.txt", "text/plain", "should not be written".getBytes(StandardCharsets.UTF_8)
@@ -212,7 +212,7 @@ class AttachmentStorageServiceTest {
 
         AttachmentStorageProperties danglingProperties = new AttachmentStorageProperties();
         danglingProperties.setStorageDir(danglingSymlinkRoot.toString());
-        AttachmentStorageService danglingService = new AttachmentStorageService(danglingProperties);
+        LocalAttachmentStorageService danglingService = new LocalAttachmentStorageService(danglingProperties);
 
         assertThrows(IllegalStateException.class, () -> danglingService.store(upload, "txt"));
         assertFalse(Files.exists(danglingTarget));
@@ -278,4 +278,3 @@ class AttachmentStorageServiceTest {
         }
     }
 }
-

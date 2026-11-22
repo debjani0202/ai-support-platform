@@ -41,5 +41,11 @@ public interface TicketAttachmentRepository extends JpaRepository<TicketAttachme
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM Ticket t WHERE t.id = :ticketId")
     Optional<Ticket> findTicketByIdForUpdate(@Param("ticketId") Long ticketId);
+
+    /**
+     * Checks if an attachment metadata record exists by its exact opaque stored filename.
+     * Used by orphan reconciliation to confirm whether an object in storage is referenced.
+     */
+    boolean existsByStoredFilename(String storedFilename);
 }
 
