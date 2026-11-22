@@ -3,7 +3,9 @@ package com.supportai.ai;
 import com.supportai.ticket.entity.TicketCategory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Primary;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -17,8 +19,14 @@ public class HybridTicketCategoryClassifier implements TicketCategoryClassifier 
     private final OllamaTicketCategoryClassifier ollamaClassifier;
 
     public HybridTicketCategoryClassifier(
+            RuleBasedTicketCategoryClassifier ruleBasedClassifier) {
+        this(ruleBasedClassifier, null);
+    }
+
+    @Autowired
+    public HybridTicketCategoryClassifier(
             RuleBasedTicketCategoryClassifier ruleBasedClassifier,
-            OllamaTicketCategoryClassifier ollamaClassifier) {
+            @Autowired(required = false) @Nullable OllamaTicketCategoryClassifier ollamaClassifier) {
         this.ruleBasedClassifier = ruleBasedClassifier;
         this.ollamaClassifier = ollamaClassifier;
     }
@@ -30,6 +38,10 @@ public class HybridTicketCategoryClassifier implements TicketCategoryClassifier 
 
         if (category != null) {
             return category;
+        }
+
+        if (ollamaClassifier == null) {
+            return null;
         }
 
         try {

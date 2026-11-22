@@ -197,4 +197,48 @@ class HybridTicketCategoryClassifierTest {
                 "What are your support hours?"
         );
     }
+
+    @Test
+    void shouldReturnRuleBasedCategoryWhenOllamaClassifierIsNull() {
+        HybridTicketCategoryClassifier classifier =
+                new HybridTicketCategoryClassifier(ruleBasedClassifier);
+
+        when(ruleBasedClassifier.classify(
+                "Cannot log in",
+                "I cannot access my account."
+        )).thenReturn(TicketCategory.ACCOUNT_ACCESS);
+
+        TicketCategory result = classifier.classify(
+                "Cannot log in",
+                "I cannot access my account."
+        );
+
+        assertEquals(TicketCategory.ACCOUNT_ACCESS, result);
+        verify(ruleBasedClassifier).classify(
+                "Cannot log in",
+                "I cannot access my account."
+        );
+    }
+
+    @Test
+    void shouldReturnNullWhenOllamaClassifierIsNullAndNoRuleMatches() {
+        HybridTicketCategoryClassifier classifier =
+                new HybridTicketCategoryClassifier(ruleBasedClassifier, null);
+
+        when(ruleBasedClassifier.classify(
+                "Unknown request",
+                "Something completely unique."
+        )).thenReturn(null);
+
+        TicketCategory result = classifier.classify(
+                "Unknown request",
+                "Something completely unique."
+        );
+
+        assertNull(result);
+        verify(ruleBasedClassifier).classify(
+                "Unknown request",
+                "Something completely unique."
+        );
+    }
 }

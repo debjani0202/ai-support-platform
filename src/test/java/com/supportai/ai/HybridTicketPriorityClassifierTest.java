@@ -109,4 +109,50 @@ class HybridTicketPriorityClassifierTest {
 
         assertNull(result);
     }
+
+    @Test
+    @DisplayName("Returns rule-based priority when Ollama classifier is null")
+    void shouldReturnRuleBasedPriorityWhenOllamaClassifierIsNull() {
+        HybridTicketPriorityClassifier classifier =
+                new HybridTicketPriorityClassifier(ruleBasedClassifier);
+
+        when(ruleBasedClassifier.classifyPriority(
+                "Production is down",
+                "Entire system is down."
+        )).thenReturn(TicketPriority.URGENT);
+
+        TicketPriority result = classifier.classifyPriority(
+                "Production is down",
+                "Entire system is down."
+        );
+
+        assertEquals(TicketPriority.URGENT, result);
+        verify(ruleBasedClassifier).classifyPriority(
+                "Production is down",
+                "Entire system is down."
+        );
+    }
+
+    @Test
+    @DisplayName("Returns null when Ollama classifier is null and no rule matches")
+    void shouldReturnNullWhenOllamaClassifierIsNullAndNoRuleMatches() {
+        HybridTicketPriorityClassifier classifier =
+                new HybridTicketPriorityClassifier(ruleBasedClassifier, null);
+
+        when(ruleBasedClassifier.classifyPriority(
+                "General inquiry",
+                "Can you help me?"
+        )).thenReturn(null);
+
+        TicketPriority result = classifier.classifyPriority(
+                "General inquiry",
+                "Can you help me?"
+        );
+
+        assertNull(result);
+        verify(ruleBasedClassifier).classifyPriority(
+                "General inquiry",
+                "Can you help me?"
+        );
+    }
 }

@@ -3,7 +3,9 @@ package com.supportai.ai;
 import com.supportai.ticket.entity.TicketPriority;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Primary;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -24,8 +26,14 @@ public class HybridTicketPriorityClassifier implements TicketPriorityClassifier 
     private final OllamaTicketPriorityClassifier ollamaClassifier;
 
     public HybridTicketPriorityClassifier(
+            RuleBasedTicketPriorityClassifier ruleBasedClassifier) {
+        this(ruleBasedClassifier, null);
+    }
+
+    @Autowired
+    public HybridTicketPriorityClassifier(
             RuleBasedTicketPriorityClassifier ruleBasedClassifier,
-            OllamaTicketPriorityClassifier ollamaClassifier) {
+            @Autowired(required = false) @Nullable OllamaTicketPriorityClassifier ollamaClassifier) {
         this.ruleBasedClassifier = ruleBasedClassifier;
         this.ollamaClassifier = ollamaClassifier;
     }
@@ -37,6 +45,10 @@ public class HybridTicketPriorityClassifier implements TicketPriorityClassifier 
 
         if (priority != null) {
             return priority;
+        }
+
+        if (ollamaClassifier == null) {
+            return null;
         }
 
         try {
