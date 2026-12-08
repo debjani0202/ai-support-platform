@@ -5,7 +5,10 @@ import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Condition;
+import org.springframework.context.annotation.ConditionContext;
+import org.springframework.context.annotation.Conditional;
+import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -19,11 +22,19 @@ import java.nio.charset.StandardCharsets;
  * Production email service that delivers password reset emails via Gmail SMTP
  * using Spring's JavaMailSender.
  *
- * Activated when {@code app.email.provider=gmail}.
+ * Activated when {@code app.email.provider=gmail} or {@code app.email.provider=smtp}.
  */
 @Service
-@ConditionalOnProperty(name = "app.email.provider", havingValue = "gmail")
+@Conditional(GmailEmailService.SmtpOrGmailCondition.class)
 public class GmailEmailService implements EmailService {
+
+    static class SmtpOrGmailCondition implements Condition {
+        @Override
+        public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
+            String provider = context.getEnvironment().getProperty("app.email.provider");
+            return "gmail".equalsIgnoreCase(provider) || "smtp".equalsIgnoreCase(provider);
+        }
+    }
 
     private static final Logger log = LoggerFactory.getLogger(GmailEmailService.class);
     private static final String EMAIL_SUBJECT = "Reset Your Password";

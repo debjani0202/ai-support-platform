@@ -31,6 +31,8 @@ public class ProductionSecurityValidator implements ApplicationRunner {
     private final String frontendUrl;
     private final String mailUsername;
     private final String mailPassword;
+    private final String resendApiKey;
+    private final String resendFromAddress;
     private final String attachmentStorageProvider;
     private final String r2Endpoint;
     private final String r2Bucket;
@@ -39,6 +41,7 @@ public class ProductionSecurityValidator implements ApplicationRunner {
     private final String r2Region;
     private final boolean r2ReconciliationEnabled;
     private final boolean r2DedicatedBucketVerified;
+    private final String proxySecret;
 
     /**
      * Backward-compatible constructor for existing tests.
@@ -62,12 +65,43 @@ public class ProductionSecurityValidator implements ApplicationRunner {
                 frontendUrl,
                 mailUsername,
                 mailPassword,
+                ""
+        );
+    }
+
+    /**
+     * Backward-compatible constructor for email tests with custom Resend API key.
+     */
+    public ProductionSecurityValidator(
+            boolean cookieSecure,
+            List<String> corsAllowedOrigins,
+            String dbUsername,
+            boolean exposeDevResetLink,
+            String emailProvider,
+            String frontendUrl,
+            String mailUsername,
+            String mailPassword,
+            String resendApiKey
+    ) {
+        this(
+                cookieSecure,
+                corsAllowedOrigins,
+                dbUsername,
+                exposeDevResetLink,
+                emailProvider,
+                frontendUrl,
+                mailUsername,
+                mailPassword,
+                resendApiKey,
                 "local",
                 "",
                 "",
                 "",
                 "",
-                "auto"
+                "auto",
+                false,
+                false,
+                "default-valid-test-proxy-secret"
         );
     }
 
@@ -99,6 +133,7 @@ public class ProductionSecurityValidator implements ApplicationRunner {
                 frontendUrl,
                 mailUsername,
                 mailPassword,
+                "",
                 attachmentStorageProvider,
                 r2Endpoint,
                 r2Bucket,
@@ -106,7 +141,97 @@ public class ProductionSecurityValidator implements ApplicationRunner {
                 r2SecretKey,
                 r2Region,
                 false,
-                false
+                false,
+                "default-valid-test-proxy-secret"
+        );
+    }
+
+    /**
+     * Backward-compatible constructor for storage tests with reconciliation settings.
+     */
+    public ProductionSecurityValidator(
+            boolean cookieSecure,
+            List<String> corsAllowedOrigins,
+            String dbUsername,
+            boolean exposeDevResetLink,
+            String emailProvider,
+            String frontendUrl,
+            String mailUsername,
+            String mailPassword,
+            String attachmentStorageProvider,
+            String r2Endpoint,
+            String r2Bucket,
+            String r2AccessKey,
+            String r2SecretKey,
+            String r2Region,
+            boolean r2ReconciliationEnabled,
+            boolean r2DedicatedBucketVerified
+    ) {
+        this(
+                cookieSecure,
+                corsAllowedOrigins,
+                dbUsername,
+                exposeDevResetLink,
+                emailProvider,
+                frontendUrl,
+                mailUsername,
+                mailPassword,
+                "",
+                attachmentStorageProvider,
+                r2Endpoint,
+                r2Bucket,
+                r2AccessKey,
+                r2SecretKey,
+                r2Region,
+                r2ReconciliationEnabled,
+                r2DedicatedBucketVerified,
+                "default-valid-test-proxy-secret"
+        );
+    }
+
+    /**
+     * Backward-compatible constructor for tests without explicit Resend sender address.
+     */
+    public ProductionSecurityValidator(
+            boolean cookieSecure,
+            List<String> corsAllowedOrigins,
+            String dbUsername,
+            boolean exposeDevResetLink,
+            String emailProvider,
+            String frontendUrl,
+            String mailUsername,
+            String mailPassword,
+            String resendApiKey,
+            String attachmentStorageProvider,
+            String r2Endpoint,
+            String r2Bucket,
+            String r2AccessKey,
+            String r2SecretKey,
+            String r2Region,
+            boolean r2ReconciliationEnabled,
+            boolean r2DedicatedBucketVerified,
+            String proxySecret
+    ) {
+        this(
+                cookieSecure,
+                corsAllowedOrigins,
+                dbUsername,
+                exposeDevResetLink,
+                emailProvider,
+                frontendUrl,
+                mailUsername,
+                mailPassword,
+                resendApiKey,
+                "onboarding@resend.dev",
+                attachmentStorageProvider,
+                r2Endpoint,
+                r2Bucket,
+                r2AccessKey,
+                r2SecretKey,
+                r2Region,
+                r2ReconciliationEnabled,
+                r2DedicatedBucketVerified,
+                proxySecret
         );
     }
 
@@ -120,6 +245,8 @@ public class ProductionSecurityValidator implements ApplicationRunner {
             @Value("${app.frontend.url:}") String frontendUrl,
             @Value("${spring.mail.username:}") String mailUsername,
             @Value("${spring.mail.password:}") String mailPassword,
+            @Value("${app.resend.api-key:}") String resendApiKey,
+            @Value("${app.resend.from-address:}") String resendFromAddress,
             @Value("${app.attachments.storage-provider:local}") String attachmentStorageProvider,
             @Value("${app.attachments.r2.endpoint:}") String r2Endpoint,
             @Value("${app.attachments.r2.bucket:}") String r2Bucket,
@@ -127,7 +254,8 @@ public class ProductionSecurityValidator implements ApplicationRunner {
             @Value("${app.attachments.r2.secret-key:}") String r2SecretKey,
             @Value("${app.attachments.r2.region:auto}") String r2Region,
             @Value("${app.attachments.r2.reconciliation.enabled:false}") boolean r2ReconciliationEnabled,
-            @Value("${app.attachments.r2.dedicated-bucket-verified:false}") boolean r2DedicatedBucketVerified
+            @Value("${app.attachments.r2.dedicated-bucket-verified:false}") boolean r2DedicatedBucketVerified,
+            @Value("${app.proxy.secret:}") String proxySecret
     ) {
         this.cookieSecure = cookieSecure;
         this.corsAllowedOrigins = corsAllowedOrigins;
@@ -137,6 +265,8 @@ public class ProductionSecurityValidator implements ApplicationRunner {
         this.frontendUrl = frontendUrl;
         this.mailUsername = mailUsername;
         this.mailPassword = mailPassword;
+        this.resendApiKey = resendApiKey;
+        this.resendFromAddress = resendFromAddress;
         this.attachmentStorageProvider = attachmentStorageProvider;
         this.r2Endpoint = r2Endpoint;
         this.r2Bucket = r2Bucket;
@@ -145,6 +275,7 @@ public class ProductionSecurityValidator implements ApplicationRunner {
         this.r2Region = r2Region;
         this.r2ReconciliationEnabled = r2ReconciliationEnabled;
         this.r2DedicatedBucketVerified = r2DedicatedBucketVerified;
+        this.proxySecret = proxySecret;
     }
 
     public void validate() {
@@ -198,16 +329,24 @@ public class ProductionSecurityValidator implements ApplicationRunner {
             );
         }
 
-        // 5. Email provider validation (reject console provider)
+        // 5. Email provider validation (reject console provider, validate allowed providers)
         if (emailProvider == null || emailProvider.isBlank()) {
             throw new IllegalStateException(
                     "Production configuration error: 'app.email.provider' must be configured in production."
             );
         }
 
-        if (emailProvider.trim().equalsIgnoreCase("console")) {
+        String normalizedEmailProvider = emailProvider.trim().toLowerCase();
+        if ("console".equals(normalizedEmailProvider)) {
             throw new IllegalStateException(
-                    "Production configuration error: Email provider cannot be 'console' in production. A production email provider such as 'gmail' must be configured."
+                    "Production configuration error: Email provider cannot be 'console' in production. A production email provider such as 'resend' or 'gmail' must be configured."
+            );
+        }
+
+        if (!"resend".equals(normalizedEmailProvider) && !"gmail".equals(normalizedEmailProvider) && !"smtp".equals(normalizedEmailProvider)) {
+            throw new IllegalStateException(
+                    "Production configuration error: Unsupported email provider in production: '" + emailProvider.trim()
+                            + "'. Supported providers are 'resend', 'gmail', or 'smtp'."
             );
         }
 
@@ -261,16 +400,27 @@ public class ProductionSecurityValidator implements ApplicationRunner {
             );
         }
 
-        // 7. Gmail credentials validation when provider is gmail
-        if ("gmail".equalsIgnoreCase(emailProvider.trim())) {
+        // 7. Email credentials validation depending on provider
+        if ("resend".equals(normalizedEmailProvider)) {
+            if (resendApiKey == null || resendApiKey.isBlank()) {
+                throw new IllegalStateException(
+                        "Production configuration error: 'app.resend.api-key' must be configured when email provider is resend."
+                );
+            }
+            if (resendFromAddress == null || resendFromAddress.isBlank()) {
+                throw new IllegalStateException(
+                        "Production configuration error: 'app.resend.from-address' (RESEND_FROM_ADDRESS) must be configured when email provider is resend."
+                );
+            }
+        } else if ("gmail".equals(normalizedEmailProvider) || "smtp".equals(normalizedEmailProvider)) {
             if (mailUsername == null || mailUsername.isBlank()) {
                 throw new IllegalStateException(
-                        "Production configuration error: 'spring.mail.username' must be configured when email provider is gmail."
+                        "Production configuration error: 'spring.mail.username' must be configured when email provider is " + normalizedEmailProvider + "."
                 );
             }
             if (mailPassword == null || mailPassword.isBlank()) {
                 throw new IllegalStateException(
-                        "Production configuration error: 'spring.mail.password' must be configured when email provider is gmail."
+                        "Production configuration error: 'spring.mail.password' must be configured when email provider is " + normalizedEmailProvider + "."
                 );
             }
         }
@@ -333,6 +483,13 @@ public class ProductionSecurityValidator implements ApplicationRunner {
         if (r2ReconciliationEnabled && !r2DedicatedBucketVerified) {
             throw new IllegalStateException(
                     "Production configuration error: 'app.attachments.r2.reconciliation.enabled' is true, but 'app.attachments.r2.dedicated-bucket-verified' (APP_ATTACHMENTS_R2_DEDICATED_BUCKET_VERIFIED) is false. Dedicated bucket verification acknowledgement is required before enabling orphan reconciliation to prevent accidental deletion of shared bucket contents."
+            );
+        }
+
+        // 10. Proxy secret validation
+        if (proxySecret == null || proxySecret.isBlank()) {
+            throw new IllegalStateException(
+                    "Production configuration error: 'app.proxy.secret' must be configured in production to secure reverse-proxy trust boundary."
             );
         }
 

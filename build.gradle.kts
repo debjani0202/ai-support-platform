@@ -44,6 +44,7 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     implementation("org.springframework.boot:spring-boot-starter-mail")
+    implementation("com.resend:resend-java:4.30.0")
 
     implementation(platform("software.amazon.awssdk:bom:2.29.52"))
     implementation("software.amazon.awssdk:s3")
@@ -66,6 +67,34 @@ tasks.withType<Test> {
 
 tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     jvmArgs("-Duser.timezone=UTC")
+    systemProperty("spring.profiles.active", System.getProperty("spring.profiles.active", "dev"))
+}
+
+tasks.register<JavaExec>("flywayInfo") {
+    group = "migration"
+    description = "Inspects Flyway migration status against the target database without executing DDL."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.supportai.migration.FlywayMigrationRunner")
+    args("info")
+    environment(System.getenv())
+}
+
+tasks.register<JavaExec>("flywayValidate") {
+    group = "migration"
+    description = "Validates applied migrations against classpath migration scripts without executing DDL."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.supportai.migration.FlywayMigrationRunner")
+    args("validate")
+    environment(System.getenv())
+}
+
+tasks.register<JavaExec>("flywayMigrate") {
+    group = "migration"
+    description = "Executes pending Flyway migrations out-of-band against the target database."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.supportai.migration.FlywayMigrationRunner")
+    args("migrate")
+    environment(System.getenv())
 }
 
 // JaCoCo code coverage configuration.
@@ -255,36 +284,55 @@ tasks.register("updateReadme") {
             }
         }
 
-        // Generate the managed README section.
+        val endpointsStartMarker = "<!-- AUTO_ENDPOINTS:START -->"
+        val endpointsEndMarker = "<!-- AUTO_ENDPOINTS:END -->"
+
+        var currentText = readme.readText()
+        val nl = if (currentText.contains("\r\n")) "\r\n" else "\n"
+
+        // If dedicated endpoint markers exist, inject endpoints there.
+        val hasEndpointMarkers = currentText.contains(endpointsStartMarker) &&
+            currentText.contains(endpointsEndMarker)
+
+        if (hasEndpointMarkers) {
+            val epStart = currentText.indexOf(endpointsStartMarker) + endpointsStartMarker.length
+            val epEnd = currentText.indexOf(endpointsEndMarker)
+            require(epEnd > epStart) {
+                "README.md has invalid AUTO_ENDPOINTS markers order."
+            }
+            val endpointsContent = nl + endpointLines.joinToString(nl) + nl
+            currentText = currentText.substring(0, epStart) + endpointsContent + currentText.substring(epEnd)
+        }
+
+        // Generate the managed README section for AUTO:START / AUTO:END.
         val generated = buildString {
-            appendLine()
-            appendLine("### Project Structure")
-            appendLine()
+            append(nl)
+            append("<details>").append(nl)
+            append("<summary>Click to view Java Source Structure (${sourceFiles.size} source files)</summary>").append(nl)
+            append(nl)
+            sourceFiles.forEach { append("- `$it`").append(nl) }
+            append(nl)
+            append("</details>").append(nl)
+            append(nl)
+            append("<details>").append(nl)
+            append("<summary>Click to view Gradle Dependencies</summary>").append(nl)
+            append(nl)
+            dependencyLines.forEach { append(it).append(nl) }
+            append(nl)
+            append("</details>")
 
-            sourceFiles.forEach { appendLine("- `$it`") }
-
-            appendLine()
-            appendLine("### Gradle Dependencies")
-            appendLine()
-
-            dependencyLines.forEach { appendLine(it) }
-
-            appendLine()
-            appendLine("### Discovered API Endpoints")
-            appendLine()
-
-            endpointLines.forEach { appendLine(it) }
-
-            appendLine()
-            appendLine("### Test Results")
-            appendLine()
-
-            appendLine(testSummary)
+            if (!hasEndpointMarkers) {
+                append(nl).append(nl)
+                append("### Discovered API Endpoints").append(nl).append(nl)
+                endpointLines.forEach { append(it).append(nl) }
+                append(nl)
+                append("### Test Results").append(nl).append(nl)
+                append(testSummary)
+            }
         }.trimEnd()
 
-        val original = readme.readText()
-        val startIndex = original.indexOf(startMarker)
-        val endIndex = original.indexOf(endMarker)
+        val startIndex = currentText.indexOf(startMarker)
+        val endIndex = currentText.indexOf(endMarker)
 
         require(startIndex >= 0 && endIndex > startIndex) {
             "README.md must contain AUTO:START followed by AUTO:END."
@@ -293,10 +341,11 @@ tasks.register("updateReadme") {
         // Preserve every part of the README outside the managed markers.
         val contentStart = startIndex + startMarker.length
 
-        val updated = original.substring(0, contentStart) +
-            "\n" + generated + "\n" +
-            original.substring(endIndex)
+        val updated = currentText.substring(0, contentStart) +
+            nl + generated + nl +
+            currentText.substring(endIndex)
 
+        val original = readme.readText()
         if (updated != original) {
             readme.writeText(updated)
             println("README.md updated successfully.")

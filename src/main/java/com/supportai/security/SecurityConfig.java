@@ -1,6 +1,7 @@
 
 package com.supportai.security;
 
+import tools.jackson.databind.ObjectMapper;
 import java.util.List;
 
 import com.supportai.rate.RateLimitingFilter;
@@ -9,6 +10,7 @@ import com.supportai.user.entity.Role;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -27,9 +29,28 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
     @Bean
+    public ProxyAuthenticationFilter proxyAuthenticationFilter(
+            @Value("${app.proxy.secret:}") String proxySecret,
+            @Autowired(required = false) ObjectMapper objectMapper
+    ) {
+        return new ProxyAuthenticationFilter(proxySecret, objectMapper);
+    }
+
+    @Bean
+    public FilterRegistrationBean<ProxyAuthenticationFilter> proxyAuthenticationFilterRegistration(
+            ProxyAuthenticationFilter filter
+    ) {
+        FilterRegistrationBean<ProxyAuthenticationFilter> registration =
+                new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             CorsConfigurationSource corsConfigurationSource,
+            @Autowired(required = false) ProxyAuthenticationFilter proxyAuthenticationFilter,
             @Autowired(required = false) RateLimitingFilter rateLimitingFilter
     ) throws Exception {
 
@@ -91,6 +112,13 @@ public class SecurityConfig {
                         .jwt(jwt -> jwt
                                 .jwtAuthenticationConverter(
                                         jwtAuthenticationConverter())));
+
+        if (proxyAuthenticationFilter != null) {
+            http.addFilterBefore(
+                    proxyAuthenticationFilter,
+                    BearerTokenAuthenticationFilter.class
+            );
+        }
 
         if (rateLimitingFilter != null) {
             http.addFilterAfter(
