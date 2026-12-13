@@ -12,6 +12,7 @@ build/
 # Environment variables
 .env
 .env.*
+!.env.example
 
 # Application secrets
 application-local.yml
@@ -28,3 +29,12 @@ out/
 
 # Diagnostic logs
 *.log
+
+# Cloudflare generated deployment files
+/frontend/.wrangler/
+/frontend/cloudflare-upload/
+
+# Internal development and audit reports
+/P5*.md
+/BRAND_WORDMARK_CLEANUP_REPORT.md
+/CUSTOMER_HERO_*_REPORT.md

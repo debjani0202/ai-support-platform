@@ -216,8 +216,45 @@ describe('CommentForm', () => {
     fireEvent.click(submitButton);
 
     await waitFor(() => {
-      expect(screen.getByText('Failed to post comment. Please try again.')).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('Failed to post comment. Please try again.');
       expect(mockOnCommentAdded).not.toHaveBeenCalled();
+    });
+  });
+
+  it('associates the Add Reply label with the textarea and shows plain-text preservation helper copy', () => {
+    render(<CommentForm ticketId={mockTicketId} onCommentAdded={mockOnCommentAdded} />);
+
+    const textarea = screen.getByLabelText(/Add Reply \/ Note/i);
+    expect(textarea).toHaveAttribute('id', 'comment-content-input');
+    expect(
+      screen.getByText('Plain text — line breaks and spacing are preserved')
+    ).toBeInTheDocument();
+    expect(textarea).toHaveClass('dark:text-slate-100');
+  });
+
+  it('prevents duplicate submissions while a request is already in flight', async () => {
+    let resolveRequest!: (value: CommentResponse) => void;
+    const pendingPromise = new Promise<CommentResponse>((resolve) => {
+      resolveRequest = resolve;
+    });
+    const createSpy = vi
+      .spyOn(commentsApi, 'createTicketCommentApi')
+      .mockReturnValue(pendingPromise);
+
+    render(<CommentForm ticketId={mockTicketId} onCommentAdded={mockOnCommentAdded} />);
+
+    const textarea = screen.getByLabelText(/Add Reply \/ Note/i);
+    fireEvent.change(textarea, { target: { value: 'Checking twice' } });
+
+    const form = textarea.closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    expect(createSpy).toHaveBeenCalledTimes(1);
+
+    resolveRequest(mockCommentResponse);
+    await waitFor(() => {
+      expect(mockOnCommentAdded).toHaveBeenCalledTimes(1);
     });
   });
 });

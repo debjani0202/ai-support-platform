@@ -1,6 +1,8 @@
 # AI Support Ticket Management Platform
 
-An enterprise-grade, full-stack customer support and ticket management system built with **Java 25**, **Spring Boot 4.1.1**, **React 18**, and **TypeScript**. Designed with production-ready architectural patterns, including hybrid AI ticket categorization with circuit-breaker resilience, dual-token JWT authentication with HTTP-only rotating refresh tokens, S3-compatible Cloudflare R2 / local attachment storage with fail-closed orphan reconciliation, and in-memory sliding-window rate limiting.
+An enterprise-grade, full-stack customer support and ticket management system built with **Java 25**, **Spring Boot 4.1.1**, **React 18**, and **TypeScript**. Designed with production-oriented architectural patterns, including hybrid rule-based / local Ollama AI ticket categorization with circuit-breaker resilience, dual-token JWT authentication with `HttpOnly` rotating refresh tokens, pluggable local / Cloudflare R2 attachment storage with fail-closed orphan reconciliation, Cloudflare Pages Functions reverse proxying, and in-memory sliding-window rate limiting.
+
+**Live Frontend:** [https://ai-support-platform-frontend.pages.dev](https://ai-support-platform-frontend.pages.dev)
 
 ---
 
@@ -14,15 +16,18 @@ An enterprise-grade, full-stack customer support and ticket management system bu
 ![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-6.0.3-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4.17-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
-![Ollama](https://img.shields.io/badge/Ollama-qwen3:4b-000000?style=for-the-badge&logo=ollama&logoColor=white)
-![Storage](https://img.shields.io/badge/Storage-Cloudflare_R2_%2F_Local-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)
-![Tests](https://img.shields.io/badge/Automated_Tests-948_Executed-success?style=for-the-badge&logo=junit5&logoColor=white)
+![Cloudflare Pages](https://img.shields.io/badge/Cloudflare_Pages-Frontend_%26_Proxy-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)
+![Ollama](https://img.shields.io/badge/Ollama-qwen3:4b_(Local)-000000?style=for-the-badge&logo=ollama&logoColor=white)
+![Storage](https://img.shields.io/badge/Storage-Local_%2F_R2_(Ready)-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)
 
 ---
 
 ## Executive Summary & Key Capabilities
 
 The **AI Support Ticket Management Platform** provides an end-to-end customer support lifecycle solution for enterprise organizations, strictly enforcing role-based boundaries across three user personas: `CUSTOMER`, `AGENT`, and `ADMIN`.
+
+- **Live Deployment Stack:** Cloudflare Pages (`https://ai-support-platform-frontend.pages.dev`) serving the SPA and same-origin `/api/*` Pages Functions proxy (`frontend/functions/api/[[catchall]].ts`), backed by Render Free (Dockerized Spring Boot) and Neon PostgreSQL 17 with a dedicated least-privilege runtime role.
+- **Current Production Boundaries:** Email uses Resend HTTPS (`APP_EMAIL_PROVIDER=resend`) with live delivery verification pending; attachments currently use Render's ephemeral local filesystem (`Cloudflare R2` is implemented but not yet activated); production AI defaults to `APP_AI_PROVIDER=none` (rule-based matching only, while local `Ollama` is supported in development).
 
 ```
 +-----------------------------------------------------------------------------------------+
@@ -39,17 +44,18 @@ The **AI Support Ticket Management Platform** provides an end-to-end customer su
 | Administrative Governance          | Agent promotion workflows, user lifecycle control, |
 |                                    | ticket assignment, and immutable audit logs.       |
 +------------------------------------+----------------------------------------------------+
-| AI Assistance & Intelligence       | Automatic ticket categorization and priority       |
-|                                    | suggestions with deterministic fallback.           |
+| AI Assistance & Intelligence       | Deterministic rule-based classification in all     |
+|                                    | modes; local Ollama LLM fallback in dev/Docker     |
+|                                    | (production cloud LLM integration pending).        |
 +------------------------------------+----------------------------------------------------+
 ```
 
 ### Key Platform Capabilities
 - **Role-Based Access Control (RBAC):** Strict permissions ensuring customers only access their own tickets, agents manage their assigned queues, and administrators govern system-wide resources.
 - **Customer Ticket Editing Guard:** Customers can update non-status metadata (title, description, category, priority) only while a ticket remains in `OPEN` status; status progression is restricted to authorized agents and admins.
-- **Enterprise Notification System:** Real-time unread count tracking and notification feed for ticket state changes, assignments, and agent responses.
+- **Polling-Based Notification System:** Unread count tracking via 30-second polling (`NotificationBell`) and a paginated notification feed (`NotificationsPage`) for ticket state changes, assignments, and agent responses.
 - **Immutable Audit Logging:** System-level audit trail recording all ticket creations, status transitions, and administrative reassignments.
-- **Database Evolution:** Schema versioning managed via Flyway migrations running on startup.
+- **Database Evolution:** Schema versioning managed via Flyway (`12.4.0`), executed on startup in `dev`, validated in `docker`, and run strictly out-of-band in `prod` (`spring.flyway.enabled=false`).
 
 ---
 
@@ -57,9 +63,9 @@ The **AI Support Ticket Management Platform** provides an end-to-end customer su
 
 | [![Main Dashboard](docs/screenshots/01-main-dashboard.png)](docs/screenshots/01-main-dashboard.png) | [![Ticket Management Queue](docs/screenshots/02-ticket-management-queue.png)](docs/screenshots/02-ticket-management-queue.png) |
 | :--- | :--- |
-| **Main Dashboard**<br>Real-time ticket metrics, status distributions, priority tracking, and agent triage. | **Ticket Management Queue**<br>Role-scoped queue with debounced search, status and priority filtering, and pagination. |
+| **Main Dashboard**<br>Ticket metrics, status distributions, priority tracking, and agent triage. | **Ticket Management Queue**<br>Role-scoped queue with debounced search, status and priority filtering, and pagination. |
 | [![Ticket Details and Audit Trail](docs/screenshots/03-ticket-details-audit-trail.png)](docs/screenshots/03-ticket-details-audit-trail.png) | [![AI Classification Preview](docs/screenshots/04-ai-classification-preview.png)](docs/screenshots/04-ai-classification-preview.png) |
-| **Ticket Details and Audit Trail**<br>Comprehensive ticket view with chronological discussion, attachment management, and immutable audit history. | **AI Classification Preview**<br>Client-side preview displaying completed Payment category and High priority recommendations without ticket creation. |
+| **Ticket Details and Audit Trail**<br>Comprehensive ticket view with chronological discussion, attachment management, and immutable audit history. | **AI Classification Preview**<br>Pre-submission classification preview displaying suggested category and priority recommendations without creating a ticket. |
 | [![Admin and Agent Governance](docs/screenshots/05-admin-agent-governance.png)](docs/screenshots/05-admin-agent-governance.png) | [![Login and Authentication](docs/screenshots/06-login-authentication.png)](docs/screenshots/06-login-authentication.png) |
 | **Admin and Agent Governance**<br>Administrative control center for evaluating agent promotion requests and managing user lifecycle roles. | **Login and Authentication**<br>Secure entry point featuring rate-limited credential submission, dual-token JWT auth, and role-based redirects. |
 
@@ -68,32 +74,32 @@ The **AI Support Ticket Management Platform** provides an end-to-end customer su
 ## Five Key Engineering Highlights
 
 ### 1. Hybrid AI Classification with Custom Circuit Breaker Resilience
-- **Zero-Latency Fast Path:** A deterministic, rule-based classifier evaluates incoming ticket titles and descriptions against pattern rules to resolve high-frequency categories instantly without network or GPU overhead.
-- **Local LLM Inference:** Ambiguous or unclassified tickets fall back to a local Ollama instance running the `qwen3:4b` model via a custom reactive client (`DefaultOllamaClient`).
-- **Finite State Circuit Breaker (`AiCircuitBreaker`):** Protects the application thread pool from hanging or unresponsive AI services. Tracks failure rates within a sliding window across `CLOSED`, `OPEN`, and `HALF_OPEN` states. If failures exceed the configured threshold, the circuit trips open, immediately rejecting AI requests and allowing ticket creation to proceed cleanly in an unclassified state.
-- **Passive Health Monitoring & Concurrency Limiting:** Background passive health snapshots track error rates and response latencies, while `OllamaConcurrencyLimiter` bounds concurrent model invocations to avoid local daemon starvation.
+- **Deterministic Rule-Based Fast Path:** In-memory pattern matchers (`RuleBasedTicketCategoryClassifier`, `RuleBasedTicketPriorityClassifier`) resolve high-frequency ticket categories and obvious priority signals without external network or GPU overhead.
+- **Local LLM Inference vs. Production Mode:** In local `dev`/`docker` environments (`APP_AI_PROVIDER=ollama`), ambiguous tickets fall back to a local Ollama instance (`qwen3:4b`) via `DefaultOllamaClient` (built on standard synchronous `java.net.http.HttpClient`). In production (`APP_AI_PROVIDER=none` by default), Ollama beans are disabled and cloud LLM inference is not yet available, so only deterministic rule-based classification runs.
+- **Finite State Circuit Breaker (`AiCircuitBreaker`):** Protects the application thread pool from hanging or unresponsive local Ollama services. Tracks failure rates across `CLOSED`, `OPEN`, and `HALF_OPEN` states; when failures exceed the threshold, the circuit trips open and ticket creation proceeds cleanly in an unclassified state.
+- **Passive Health Monitoring & Concurrency Limiting:** `AiHealthService` evaluates observational health snapshots without mutating circuit state, while `OllamaConcurrencyLimiter` bounds concurrent model invocations (`app.ai.ollama.max-concurrent-requests=2`).
 
 ### 2. Dual-Token JWT Authentication with Refresh Token Rotation & Reuse Detection
-- **Short-Lived Access Tokens:** Stateless HS256-signed JWTs (15-minute expiration) carrying user identity, database ID, and verified authorities.
-- **Hardened Refresh Tokens:** Persistent refresh tokens stored as cryptographically hashed tokens in PostgreSQL, delivered exclusively via `HttpOnly`, `SameSite=Strict`, `Secure` browser cookies to eliminate XSS token theft vectors.
-- **Active Replay & Reuse Detection:** Upon refresh, the existing token is atomically invalidated and rotated to a new token. If an already-rotated token is submitted (indicating token theft or replay attack), the system raises `TokenAlreadyRotatedException` and revokes the entire user token family immediately.
-- **Brute-Force & Credential Throttling:** Multi-layered IP and account throttling on `/api/auth/login` and `/api/auth/forgot-password`, combined with SHA-256 hashed password reset tokens with strict 15-minute lifetimes.
+- **Short-Lived Access Tokens:** Stateless HS256-signed JWTs (`15`-minute expiration, `app.jwt.expiration-ms=900000`) carrying user ID, email, and role claims. The frontend stores session state (`ai_support_session`) in `localStorage` and React `AuthContext` state, syncing across tabs via `storage` events.
+- **HttpOnly Rotating Refresh Tokens:** Persistent SHA-256-hashed refresh tokens stored in PostgreSQL (`7`-day default expiration via `APP_AUTH_REFRESH_TOKEN_EXPIRATION_DAYS`), delivered via `HttpOnly`, `SameSite=Lax`, `Secure` (`prod`) cookies scoped to `/api/auth` so JavaScript cannot read the refresh token directly.
+- **Active Replay & Reuse Detection:** Upon refresh, the existing token is atomically invalidated and rotated (`RefreshTokenService`). Concurrent requests within a 5-second grace window receive `409 TOKEN_ALREADY_ROTATED` (`TokenAlreadyRotatedException`); submission of a rotated token outside the grace window triggers full token-family revocation. Frontend 401 handling in `client.ts` coordinates single-flight request queuing and cross-tab refresh locks (`navigator.locks` with `localStorage` fallback).
+- **Brute-Force & Credential Throttling:** Multi-layered IP and account throttling on `/api/auth/login` and `/api/auth/forgot-password`, combined with SHA-256-hashed password reset tokens with strict **10-minute** lifetimes (`TOKEN_VALIDITY_MINUTES = 10` in `PasswordResetService`) and a 60-second resend cooldown.
 
 ### 3. Attachment Storage Abstraction (Local & Cloudflare R2) with Safe Orphan Reconciliation
-- **Pluggable Storage SPI:** Clean `AttachmentStorageService` abstraction decoupling controllers from storage providers, supporting local filesystem storage (`LocalAttachmentStorageService`) and Cloudflare R2 object storage (`R2AttachmentStorageService` via AWS S3 SDK v2).
-- **Security & MIME Validation:** Rejects dangerous extensions and validates file signatures, enforcing a 10MB per-file ceiling and storing objects under randomized UUID keys (`<UUID>.<ext>`).
-- **Fail-Closed Orphan Reconciliation (`R2OrphanReconciliationService`):** Background scheduled task cleaning unreferenced storage objects. Enforces a **24-hour grace period** to avoid deleting files during active multi-step uploads, relies on single-JVM atomic locks, and operates under a **strict fail-closed database invariant**: an object is *never* deleted from storage unless PostgreSQL affirmatively confirms that no attachment metadata record exists.
+- **Pluggable Storage SPI:** Clean `AttachmentStorageService` abstraction decoupling controllers from storage providers, supporting local filesystem storage (`LocalAttachmentStorageService`) and Cloudflare R2 object storage (`R2AttachmentStorageService` via AWS S3 SDK v2 `2.29.52`). In the current Render deployment, `local` storage is active (ephemeral container disk), while Cloudflare R2 is implemented and unit-tested but not yet activated.
+- **Security & MIME Validation:** `AttachmentFileValidator` rejects dangerous extensions, validates filenames/control characters and magic-byte/UTF-8 content, enforces a 10 MB per-file ceiling (up to 20 attachments per ticket), and stores objects under randomized UUID keys (`<UUID>.<ext>`).
+- **Fail-Closed Orphan Reconciliation (`R2OrphanReconciliationService`):** Background scheduled task (`0 0 3 * * *`) cleaning unreferenced R2 storage objects. Enforces a **24-hour grace period**, uses a single-JVM `AtomicBoolean` lock, and operates under a **strict fail-closed database invariant**: an object is *never* deleted from storage unless PostgreSQL affirmatively confirms that no `TicketAttachment` metadata record exists.
 - **Dedicated-Bucket Startup Gate:** `ProductionSecurityValidator` prevents accidental data loss by refusing to boot with reconciliation enabled unless an operator explicitly asserts `APP_ATTACHMENTS_R2_DEDICATED_BUCKET_VERIFIED=true`.
 
-### 4. Sliding-Window Rate Limiting with Reverse-Proxy Port Stripping
-- **Zero-External-Dependency Protection:** High-performance in-memory rate limiting filter (`RateLimitingFilter`, `RateLimitRegistry`) providing token-bucket / sliding-window burst protection without requiring external Redis infrastructure for single-instance deployments.
-- **Robust IP Extraction (`ClientIpResolver`):** Defensively parses reverse proxy headers (`X-Forwarded-For`, `X-Real-IP`), isolates client IPv4/IPv6 addresses, and strips ephemeral port numbers appended by certain cloud proxies or ingress controllers, preventing bucket fragmentation and rate-limit bypass.
-- **Atomic Global Fallback:** Contains an `AtomicGlobalFallbackLimiter` to bound memory consumption under extreme multi-source traffic surges.
+### 4. Reverse-Proxy Trust Boundary & Sliding-Window Rate Limiting
+- **Cloudflare Pages Functions Same-Origin Proxy:** In production, `frontend/functions/api/[[catchall]].ts` intercepts same-origin `/api/*` requests, strips untrusted client forwarding headers, injects `X-Proxy-Secret` (`PROXY_SECRET`) plus validated `X-Real-Client-IP` / `X-Forwarded-For` from `CF-Connecting-IP`, and forwards requests to Render.
+- **Backend Proxy Verification (`ProxyAuthenticationFilter`):** When `APP_PROXY_SECRET` is configured, Render rejects unproxied requests to protected API paths using constant-time secret comparison (exempting `OPTIONS` preflight, `/api/health`, and `/actuator/health`).
+- **Zero-External-Dependency Rate Limiting:** In-memory sliding-window rate limiting (`RateLimitingFilter`, `RateLimitRegistry`, `AtomicGlobalFallbackLimiter`) with `ClientIpResolver` port-stripping and proxy-authenticated IP resolution.
 
-### 5. High-Assurance Automated Testing (948 Total Test Executions)
-- **Comprehensive Backend Suite (732 Executions):** 731 passed, 0 failures, 0 errors, 1 skipped (Windows symlink platform assumption). Combines Spring Boot slice tests, MockMvc security validations, Flyway migration tests, JPA specification queries, and concurrency tests.
-- **Modern Frontend Suite (216 Tests):** 20 Vitest suites verifying React components, TanStack Query caching, Axios 401 token refresh interceptors, customer edit permission guards, and route boundaries.
-- **Deterministic Test Environment:** Isolated database configuration with DPAPI secret loading and automated pre-commit verification.
+### 5. Automated Testing Architecture
+- **Backend Test Suite (JUnit Jupiter `6.0.3` & Spring Boot Test):** Covers Spring Boot slice tests, MockMvc security and proxy-auth validations, Flyway migration tests, JPA specification queries, rate-limiting concurrency, and R2/local storage invariants (with JaCoCo `0.8.14` coverage reporting).
+- **Frontend Test Suite (Vitest `2.1.9` & React Testing Library `16.3.3` on `jsdom` `30.1.3`):** Covers React components, `AppShell`, `ThemeContext`, `NotificationBell` polling, Axios 401 refresh interceptors and cross-tab locks, Cloudflare Pages Functions proxy (`apiProxy.test.ts`), customer edit guards, and route boundaries.
+- **CI Execution:** Automated via `.github/workflows/ci.yml` against PostgreSQL 17, Java 25, and Node.js `24.15.0`. (No fresh full-suite run counts are claimed in this documentation update; run the commands in [Local Setup & Development](#local-setup--development) to execute locally.)
 
 ---
 
@@ -101,59 +107,61 @@ The **AI Support Ticket Management Platform** provides an end-to-end customer su
 
 ```mermaid
 flowchart TD
-    subgraph Client["Frontend Client (Single Page Application)"]
-        SPA["React 18 + TypeScript SPA<br/>TanStack Query v5 | React Hook Form | Tailwind CSS"]
+    subgraph Edge["Cloudflare Pages (https://ai-support-platform-frontend.pages.dev)"]
+        SPA["React 18.3.1 + TypeScript 5.6.2 SPA<br/>AppShell | AuthContext & ThemeContext | Axios | Tailwind CSS"]
+        PagesProxy["Cloudflare Pages Functions Proxy<br/>frontend/functions/api/[[catchall]].ts<br/>Same-origin /api/* | X-Proxy-Secret | CF-Connecting-IP"]
     end
 
-    subgraph Gateway["HTTP & Security Layer"]
-        Proxy["Reverse Proxy / Port Stripping Resolver"]
-        RateLimit["Sliding-Window Rate Limiter Filter<br/>In-Memory Registry + Atomic Fallback"]
-        SecFilter["Spring Security Filter Chain<br/>HS256 JWT Access Token + HttpOnly Cookie Auth"]
+    subgraph Gateway["Render Free (Docker Container - Spring Boot 4.1.1 / Java 25)"]
+        ProxyAuth["ProxyAuthenticationFilter<br/>Validates X-Proxy-Secret (Exempts /api/health, /actuator/health)"]
+        RateLimit["RateLimitingFilter + ClientIpResolver<br/>Sliding-Window Registry + X-Real-Client-IP"]
+        SecFilter["Spring Security 7.1.1 Filter Chain<br/>HS256 JWT Bearer + HttpOnly SameSite=Lax Refresh Cookie"]
     end
 
-    subgraph Backend["Spring Boot 4.1.1 Application Services"]
-        AuthSvc["AuthService & PasswordResetService<br/>Token Rotation, Reuse Detection, Throttling"]
-        TicketSvc["TicketService & AuditLogService<br/>Role-Scoped Access Control, State Transitions"]
-        AttachSvc["TicketAttachmentService<br/>MIME & Size Validation"]
+    subgraph Backend["Application Services"]
+        AuthSvc["AuthService, RefreshTokenService & PasswordResetService<br/>Token Rotation, Reuse Detection, 10m Reset Tokens"]
+        TicketSvc["TicketService, NotificationService & TicketAuditLogService<br/>Role-Scoped Access Control, 30s Notification Polling"]
+        AttachSvc["TicketAttachmentService & AttachmentFileValidator<br/>Magic-Byte & MIME Validation, 10 MB Limit"]
         ReconSvc["R2OrphanReconciliationService<br/>Fail-Closed DB Invariants, 24h Grace Period"]
-        SecVal["ProductionSecurityValidator<br/>Startup Gate for Production Profiles"]
+        SecVal["ProductionSecurityValidator<br/>Startup Gate for prod Profile"]
     end
 
     subgraph Storage["Attachment Storage Layer (SPI)"]
-        LocalStorage["LocalAttachmentStorageService<br/>Filesystem Storage Provider"]
-        R2Storage["R2AttachmentStorageService<br/>Cloudflare R2 Object Storage (AWS S3 SDK v2)"]
+        LocalStorage["LocalAttachmentStorageService<br/>Render Ephemeral Disk (Currently Active in Prod) / Local Dev"]
+        R2Storage["R2AttachmentStorageService<br/>Cloudflare R2 (AWS S3 SDK v2) — Implemented, Not Activated"]
     end
 
     subgraph AI["AI Classification Engine"]
-        Hybrid["Hybrid Classifier (Primary)<br/>Rule-Based Fast Path"]
-        Circuit["AiCircuitBreaker<br/>Closed | Open | Half-Open States"]
-        OllamaClient["DefaultOllamaClient<br/>Local Ollama Daemon (qwen3:4b)"]
-        Limiter["OllamaConcurrencyLimiter<br/>Thread Protection"]
+        Hybrid["Hybrid Classifiers<br/>Rule-Based Fast Path (Active in All Modes)"]
+        Circuit["AiCircuitBreaker & OllamaConcurrencyLimiter"]
+        OllamaClient["DefaultOllamaClient (java.net.http.HttpClient)<br/>Local Ollama qwen3:4b (Disabled in Prod: APP_AI_PROVIDER=none)"]
     end
 
-    subgraph Persistence["Persistence & External Services"]
-        DB[("PostgreSQL 17 Database<br/>Flyway Schema Migrations")]
-        Mail["Email Service<br/>Gmail SMTP / Console Provider"]
+    subgraph Persistence["External Persistence & Email"]
+        DB[("Neon PostgreSQL 17<br/>Least-Privilege Role (ai_support_app)<br/>Out-of-Band Flyway 12.4.0 Migrations")]
+        Resend["Resend HTTPS API (ResendEmailService)<br/>Prod Default (Live Delivery Verification Pending)"]
+        ConsoleMail["Console / Gmail SMTP Email<br/>Local Dev / Optional SMTP"]
     end
 
-    SPA -->|"HTTPS REST Calls + HttpOnly Cookie"| Proxy
-    Proxy --> RateLimit
+    SPA -->|"Same-Origin /api/* + Cookies"| PagesProxy
+    PagesProxy -->|"HTTPS + X-Proxy-Secret + X-Real-Client-IP"| ProxyAuth
+    ProxyAuth --> RateLimit
     RateLimit --> SecFilter
     SecFilter --> Backend
 
     TicketSvc --> Hybrid
-    Hybrid -->|"Rule Miss"| Circuit
-    Circuit --> Limiter
-    Limiter --> OllamaClient
+    Hybrid -->|"Rule Miss (Dev/Docker Only)"| Circuit
+    Circuit --> OllamaClient
 
     TicketSvc --> AttachSvc
     AttachSvc --> LocalStorage
-    AttachSvc --> R2Storage
-    ReconSvc -->|"Verify Metadata"| DB
-    ReconSvc -->|"Purge Orphan Keys"| R2Storage
+    AttachSvc -.->|"Implemented, Not Activated"| R2Storage
+    ReconSvc -.->|"Verify Metadata"| DB
+    ReconSvc -.->|"Purge Orphan Keys"| R2Storage
 
     AuthSvc --> DB
-    AuthSvc --> Mail
+    AuthSvc --> Resend
+    AuthSvc -.->|"Dev / Optional"| ConsoleMail
     TicketSvc --> DB
 ```
 
@@ -164,76 +172,66 @@ flowchart TD
 | Domain | Technology / Library | Version | Usage |
 | :--- | :--- | :--- | :--- |
 | **Backend Framework** | Spring Boot | 4.1.1 | Core enterprise application framework |
-| **Language Runtime** | Java OpenJDK | 25 | Latest modern Java language features |
-| **Security** | Spring Security | 6.x | RBAC, JWT filters, password encoders |
-| **Database & ORM** | PostgreSQL & Hibernate | 17 / JPA | Relational persistence, specifications, indexing |
-| **Database Migrations** | Flyway | 10.x | Reproducible, versioned SQL schema migrations |
-| **Cloud Object Storage** | AWS S3 Java SDK v2 | 2.29.52 | Cloudflare R2 S3-compatible attachment storage |
-| **Local AI Engine** | Ollama (`qwen3:4b`) | Native | Local LLM for category & priority inference |
+| **Language Runtime** | Java OpenJDK | 25 | Toolchain & Docker container runtime (`eclipse-temurin:25`) |
+| **Build Tooling (Backend)** | Gradle Wrapper | 9.7.1 | Build, test, JaCoCo (`0.8.14`), out-of-band Flyway tasks |
+| **Security** | Spring Security | 7.1.1 | RBAC, OAuth2 Resource Server JWT filters, CORS, password encoding |
+| **Database & ORM** | PostgreSQL & Hibernate | 17 / 7.4.5.Final | Neon PostgreSQL 17 (`postgresql` JDBC `42.7.13`), JPA specifications |
+| **Database Migrations** | Flyway | 12.4.0 | Versioned SQL schema migrations (`V1`–`V12`) |
+| **Cloud Object Storage** | AWS S3 Java SDK v2 | 2.29.52 | Cloudflare R2 S3-compatible storage (implemented, inactive in prod) |
+| **Email Delivery** | Resend Java SDK & Spring Mail | 4.30.0 | Resend HTTPS API (`prod` default); Gmail SMTP & Console (`dev`) |
+| **Local AI Engine** | Ollama (`qwen3:4b`) | Local | Local LLM fallback via `java.net.http.HttpClient` (`none` in `prod`) |
 | **Frontend Framework** | React | 18.3.1 | Single-page application UI |
-| **Language** | TypeScript | 5.6.2 | Strict type safety across components and APIs |
-| **Build & Tooling** | Vite | 6.0.3 | Fast build tooling and HMR dev server |
-| **Styling & Components** | Tailwind CSS & Radix UI | 3.4.17 / 1.x | Accessible headless UI primitives and design system |
-| **State & Data Fetching**| TanStack Query v5 & Axios | 5.62.0 / 1.7.9 | Asynchronous server state, caching, auto-refresh |
-| **Forms & Validation** | React Hook Form & Zod | 7.54.0 / 3.24.0 | Schema validation for user and ticket forms |
-| **Testing (Backend)** | JUnit 5 & Spring Boot Test | Standard | Integration, repository, and service unit tests |
-| **Testing (Frontend)** | Vitest & React Testing Library | 2.1.9 / 16.3.3 | Component, hook, and end-to-end integration tests |
-| **Containerization** | Docker & Docker Compose | Multi-Stage | Containerized builds and isolated network deployment |
+| **Language** | TypeScript | 5.6.2 | Strict static type checking |
+| **Build & Tooling (Frontend)** | Vite | 6.0.3 | Build bundling and HMR dev server (Node.js `24.15.0` in CI) |
+| **Styling & Components** | Tailwind CSS & Radix UI | 3.4.17 / 1.1.2 & 2.1.2 | Utility-first styling, dark/light theme, dialog & dropdown primitives |
+| **Routing & HTTP Client** | React Router DOM & Axios | 6.28.0 / 1.7.9 | SPA routing, auth/role guards, 401 refresh & queue interceptors |
+| **Forms & Validation** | React Hook Form & Zod | 7.54.0 / 3.24.0 | Schema validation for auth, ticket, and comment forms |
+| **Testing (Backend)** | JUnit Jupiter & Spring Boot Test | 6.0.3 | Integration, MockMvc security, migration, and unit tests |
+| **Testing (Frontend)** | Vitest, Testing Library & jsdom | 2.1.9 / 16.3.3 / 30.1.3 | Component, auth refresh, proxy, theme, and route tests |
+| **Hosting & Proxy** | Cloudflare Pages, Render & Neon | Free Tiers / Docker | Edge SPA + `/api` proxy, containerized API, serverless Postgres 17 |
 
 ---
 
 ## Frontend and Backend Capabilities
 
 ### Frontend User Interface
-- **Responsive Dashboard:** Filter tickets by status (`OPEN`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`), priority, category, or full-text search with debounced inputs.
-- **Customer Ticket Edit Modal:** Enables customers to edit open tickets in a controlled dialog without leaving the page, automatically disabling fields once an agent transitions ticket status.
-- **Attachment Previews & Management:** Upload and view attachments directly from ticket conversations with visual format icons.
-- **Notification Center:** Real-time polling notification bell showing unread count badges with one-click "mark as read".
-- **Agent Assignment Controls:** Administrative and agent interface to review pending agent requests and reassign tickets.
-- **SPA Deployment Ready:** Static redirect fallbacks configured for Vercel (`vercel.json`) and Netlify (`public/_redirects`).
+- **Application Shell & Routing (`AppShell`, `AppRoutes`):** Sticky `AppNavbar` with role-aware links (`My Tickets`, `Assigned Tickets`, `All Tickets`, `Agent Requests`), mobile navigation drawer, `AppFooter`, and lazy-loaded route boundaries (`PublicRoute`, `ProtectedRoute`, `AdminRoute`).
+- **Theme Management (`ThemeProvider`, `ThemeToggle`):** Supports `light`, `dark`, and `system` preferences persisted in `localStorage` (`ai_support_theme_preference`), reacting to OS `prefers-color-scheme` changes and synchronizing Sonner toast themes.
+- **Responsive Dashboard & Ticket Queue:** Filter tickets by status (`OPEN`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`), priority, category, or debounced full-text search with pagination.
+- **Customer Ticket Edit Modal:** Enables customers to edit open tickets in a controlled dialog without leaving the page, automatically disabling editing once an agent transitions ticket status.
+- **Attachment Previews & Management:** Upload and download validated attachments (`pdf`, `png`, `jpg`, `jpeg`, `txt`, up to 10 MB) directly from ticket conversations.
+- **Polling-Based Notification Center:** `NotificationBell` polls `/api/notifications/unread-count` every 30 seconds and loads recent notifications on open, paired with `NotificationsPage` for filtering (`All` / `Unread Only`) and bulk read actions.
+- **Cloudflare Pages Deployment:** Configured with `frontend/public/_redirects` for SPA deep-linking and `frontend/functions/api/[[catchall]].ts` for same-origin `/api/*` reverse proxying.
 
 ### Backend Core Engine
-- **Stateless REST Architecture:** Fully decoupled RESTful JSON endpoints following clean architectural boundaries.
-- **Admin Provisioning CLI (`AdminProvisioningRunner`):** Command-line runner for secure initial administrator creation on cold startup.
+- **Stateless REST Architecture:** Decoupled RESTful JSON endpoints with `ProxyAuthenticationFilter` shared-secret verification in production.
+- **Admin Provisioning CLI (`AdminProvisioningRunner`):** Command-line runner (`app.admin.provision=true`) for secure initial administrator creation via environment variables.
 - **Multi-Environment Configuration:** Dedicated Spring profiles:
-  - `dev`: Local development profile with mock email logging and local filesystem storage.
-  - `docker`: Containerized network profile connecting via Docker bridge DNS.
-  - `prod`: Hardened production profile validated on startup by `ProductionSecurityValidator`.
-- **Comprehensive Actuator Monitoring:** Production health checks, database liveness, disk space, and custom AI health indicators exposed at `/actuator/health` and `/api/health`.
+  - `dev`: Local development profile with console email logging, Flyway startup migrations (`ai_support_migrator`), local Ollama (`qwen3:4b`), and local filesystem storage.
+  - `docker`: Containerized network profile connecting via Docker bridge DNS (`postgres:5432`) with Flyway schema validation (`Flyway::validate`).
+  - `prod`: Hardened production profile validated on startup by `ProductionSecurityValidator` with Flyway fail-closed disabled (`spring.flyway.enabled=false`).
+- **Health Monitoring:** Backend readiness and liveness exposed at `/api/health` (`HealthController`) and `/actuator/health` (with `MANAGEMENT_HEALTH_MAIL_ENABLED=false` in `prod` because Render Free blocks outbound SMTP).
 
 ---
 
-## Test Results
+## Testing & Verification
 
-The platform is backed by a comprehensive automated test suite spanning both backend and frontend layers:
+Automated tests are organized across both backend (`src/test/java`) and frontend (`frontend/src/test`) suites and run in CI (`.github/workflows/ci.yml`) on every push and pull request to `main`:
+- **Backend (`./gradlew test`):** Uses JUnit Jupiter (`6.0.3`), Spring Boot Test, and PostgreSQL 17 (port `5435` locally / in CI) with JaCoCo (`0.8.14`) reporting. Note: one test in `LocalAttachmentStorageServiceTest` checks symbolic link traversal handling and safely skips on Windows workstations that lack symlink creation privileges.
+- **Frontend (`cd frontend && npm run test:run`):** Uses Vitest (`2.1.9`), React Testing Library (`16.3.3`), and `jsdom` (`30.1.3`) on Node.js `24.15.0`.
 
-```
-+-----------------------------------------------------------------------------------------+
-|                                  AUTOMATED TEST METRICS                                 |
-+-------------------+--------------------+---------------+---------------+----------------+
-| Test Suite        | Total Executions   | Passed        | Failed/Errors | Skipped        |
-+-------------------+--------------------+---------------+---------------+----------------+
-| Backend (JUnit 5) | 732                | 731           | 0             | 1 (Platform)   |
-| Frontend (Vitest) | 216                | 216           | 0             | 0              |
-+-------------------+--------------------+---------------+---------------+----------------+
-| TOTAL EXECUTIONS  | 948                | 947           | 0             | 1              |
-+-------------------+--------------------+---------------+---------------+----------------+
-```
-
-### Skipped Test Details
-- **Test:** `com.supportai.ticket.attachment.service.LocalAttachmentStorageServiceTest`
-- **Reason:** One test verifies symbolic link traversal handling on Unix filesystems. On Windows workstations without Developer Mode privileges, Java symlink creation is restricted by OS security policy; the test checks OS capabilities and safely skips execution.
+> **Note:** Full-suite test execution was not run during this documentation synchronization pass; no fresh pass/fail totals are claimed here. Run the commands below to verify in your environment.
 
 ---
 
 ## Local Setup & Development
 
 ### 1. Prerequisites
-- **Java 25 OpenJDK**
-- **Node.js 20+** and **npm**
+- **Java 25 OpenJDK** (Gradle Wrapper `9.7.1` included)
+- **Node.js 24.15.0** (recommended, matching `.github/workflows/ci.yml` and `jsdom` `30.1.3` compatibility) and **npm**
 - **Docker Desktop** (Engine running)
 - **PowerShell** (Windows) or **Bash** (Linux/macOS)
-- *(Optional)* **Ollama** with `ollama pull qwen3:4b` for local AI classification (if omitted, the hybrid classifier runs in rule-based fallback mode).
+- *(Optional)* **Ollama** with `ollama pull qwen3:4b` for local AI classification (if omitted, the hybrid classifier falls back to deterministic rule-based matching).
 
 Verify tool versions:
 ```powershell
@@ -245,24 +243,27 @@ docker --version
 ```
 
 ### 2. Configure Database & Secrets
-The application requires PostgreSQL 17 running on port `5434` for local development.
+Local standalone development (`application.properties`) connects to PostgreSQL 17 on port **`5435`** using database `ai_support_db`, runtime user `DB_APP_USER` (default `ai_support_app`), and Flyway migration user `DB_MIGRATOR_USER` (default `ai_support_migrator` in `application-dev.properties`).
 
-Start a local PostgreSQL container:
+Start a local PostgreSQL 17 container on port `5435`:
 ```powershell
-$env:DB_PASSWORD = "YourSecurePassword123!"
+$env:POSTGRES_PASSWORD = "YourPostgresAdminPassword123!"
 
 docker run -d `
     --name ai-support-postgres `
     -e POSTGRES_DB=ai_support_db `
     -e POSTGRES_USER=postgres `
-    -e "POSTGRES_PASSWORD=$env:DB_PASSWORD" `
-    -p 5434:5432 `
+    -e "POSTGRES_PASSWORD=$env:POSTGRES_PASSWORD" `
+    -p 5435:5432 `
     postgres:17
 ```
 
-Configure required environment variables in your active terminal:
+Configure required environment variables in your active terminal (matching `application.properties` and `application-dev.properties`):
 ```powershell
-$env:DB_PASSWORD = "YourSecurePassword123!"
+$env:DB_APP_USER = "ai_support_app"
+$env:DB_APP_PASSWORD = "YourAppUserPassword123!"
+$env:DB_MIGRATOR_USER = "ai_support_migrator"
+$env:DB_MIGRATOR_PASSWORD = "YourMigratorUserPassword123!"
 
 # Generate a cryptographically secure 256-bit base64 JWT secret
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
@@ -271,6 +272,7 @@ $rng.GetBytes($bytes)
 $env:JWT_SECRET = [Convert]::ToBase64String($bytes)
 $rng.Dispose()
 ```
+*(Ensure the `ai_support_app` and `ai_support_migrator` roles exist in your local `ai_support_db` instance with appropriate privileges, or point `DB_APP_USER`/`DB_MIGRATOR_USER` to your local development roles.)*
 
 ### 3. Run Backend Application
 From the repository root:
@@ -292,10 +294,10 @@ cd frontend
 npm install
 npm run dev
 ```
-The Vite development server will start at `http://localhost:5173`. Open your browser to access the UI.
+The Vite development server will start at `http://localhost:5173` and proxy `/api/*` requests to `http://localhost:8080`. Open your browser to access the UI.
 
 ### 5. Run Automated Tests
-Execute backend test suite:
+Execute backend test suite (uses `ai_support_test_db` on port `5435` with `TEST_DB_PASSWORD` and `JWT_SECRET`):
 ```powershell
 .\gradlew.bat test
 ```
@@ -313,13 +315,13 @@ To run both backend and PostgreSQL containerized:
 ```powershell
 docker compose up -d --build
 ```
-> **Security & Network Isolation Note:** The Compose PostgreSQL service is published exclusively on the host loopback interface at `127.0.0.1:${POSTGRES_PORT:-5435}:5432` to prevent database exposure across external network interfaces. The containerized backend application connects through internal Docker DNS at `postgres:5432` on the private `ai-support-network` bridge.
+> **Security & Network Isolation Note:** The Compose PostgreSQL service is published exclusively on the host loopback interface at `127.0.0.1:${POSTGRES_PORT:-5435}:5432` to prevent database exposure across external network interfaces. The containerized backend (`docker` profile) connects through internal Docker DNS at `postgres:5432` on the private `ai-support-network` bridge using `DB_APP_USER` (`ai_support_app`) and `DB_APP_PASSWORD`.
 
 ---
 
 ## API Endpoint Reference
 
-The platform exposes 38 REST endpoints across authentication, ticket lifecycle, comments, attachments, notifications, and AI services:
+The platform exposes REST endpoints across authentication, ticket lifecycle, comments, attachments, notifications, user/agent management, health, and AI services (auto-discovered from `@RestController` mappings):
 
 <!-- AUTO_ENDPOINTS:START -->
 - `DELETE` `/api/tickets/{id}` | `TicketController`
@@ -372,21 +374,26 @@ The platform exposes 38 REST endpoints across authentication, ticket lifecycle, 
 The application includes environment-specific configuration profiles (`application-dev.properties`, `application-docker.properties`, `application-prod.properties`).
 To prevent silent dev fallback and uncoordinated database migrations in production:
 - Base configuration enforces `spring.profiles.default=none` and `spring.flyway.enabled=false`.
-- Production runtime (`prod`) explicitly sets `spring.flyway.enabled=false`; schema migrations must be executed out-of-band via authorized runner / CLI.
+- Production runtime (`prod`) explicitly sets `spring.flyway.enabled=false`; schema migrations must be executed out-of-band via authorized runner / CLI (`FlywayMigrationRunner`).
 - Development (`dev`), test (`test`), and Docker (`docker`) profiles explicitly declare their respective Flyway migration or validation behaviors.
 
 In production (`SPRING_PROFILES_ACTIVE=prod`), `ProductionSecurityValidator` validates mandatory operational safeguards before serving requests:
 - `JWT_SECRET` must be at least 32 random bytes (base64 encoded).
+- `APP_PROXY_SECRET` must be non-blank to enforce the Cloudflare Pages Functions trust boundary.
+- `DB_USER` must be a dedicated least-privilege runtime role (`postgres` is rejected).
 - `APP_FRONTEND_URL` and `APP_CORS_ALLOWED_ORIGINS` must use absolute HTTPS schemes (no wildcards or localhost).
-- `APP_EMAIL_PROVIDER` must be configured for real delivery (`gmail` or SMTP); the insecure console mock is rejected.
-- Cookie security flags (`Secure`, `HttpOnly`, `SameSite=Strict`) are strictly enforced.
+- `APP_EMAIL_PROVIDER` must be configured for real delivery (`resend` default in `prod`, or `gmail`/`smtp`); the insecure `console` mock is rejected.
+- Cookie security flags (`Secure`, `HttpOnly`, `SameSite=Lax`) are enforced (`app.auth.cookie.secure` must be `true`).
 
 ### Explicit Operational Boundaries
-- **Cloudflare R2 Object Storage:** The S3 SDK integration, client configuration, and reconciliation logic are fully implemented and unit-tested. Live cloud connectivity requires operator-provisioned Cloudflare credentials (`APP_ATTACHMENTS_R2_ACCESS_KEY`, `APP_ATTACHMENTS_R2_SECRET_KEY`, `APP_ATTACHMENTS_R2_ENDPOINT`). Live Cloudflare R2 bucket connectivity has not been executed against a production tenant.
-- **Multi-Replica Orphan Reconciliation:** The built-in orphan reconciliation service utilizes an in-memory `AtomicBoolean` to prevent overlapping runs within a single JVM. For horizontally scaled deployments (2+ replicas), reconciliation should be enabled on a designated single-worker replica, or configured with an external distributed lock (e.g. ShedLock) to prevent concurrent bucket traversals.
-- **AI Infrastructure:** AI classification is configured for a local Ollama daemon. In cloud environments without a co-located Ollama instance, the hybrid classification engine operates gracefully in rule-based fallback mode without service degradation.
+- **Render Free Cold-Start Latency:** The production backend runs on Render Free inside a Docker container. Render Free spins down inactive web services after periods of inactivity, so the first request after an idle window incurs container cold-start latency.
+- **Ephemeral Local Attachment Storage on Render:** While `application-prod.properties` supports Cloudflare R2 (`r2`) as the default storage provider, the live Render deployment is currently configured to use local filesystem storage (`APP_ATTACHMENTS_STORAGE_PROVIDER=local`). Render's container filesystem is ephemeral and does **not** guarantee file persistence across restarts, sleeps, or redeployments; only attachment metadata persists in Neon PostgreSQL until R2 is activated.
+- **Cloudflare R2 Object Storage (Implemented, Not Activated):** The S3 SDK integration (`R2AttachmentStorageService`), client configuration (`R2ClientConfig`), and fail-closed orphan reconciliation (`R2OrphanReconciliationService`) are implemented and unit-tested, but live Cloudflare R2 storage is not yet activated in production. Activation requires operator-provisioned Cloudflare credentials (`APP_ATTACHMENTS_R2_ENDPOINT`, `APP_ATTACHMENTS_R2_BUCKET`, `APP_ATTACHMENTS_R2_ACCESS_KEY`, `APP_ATTACHMENTS_R2_SECRET_KEY`).
+- **Multi-Replica Orphan Reconciliation:** The built-in orphan reconciliation service utilizes an in-memory `AtomicBoolean` to prevent overlapping runs within a single JVM. For horizontally scaled deployments (2+ replicas), reconciliation should be enabled on a designated single-worker replica, or configured with an external distributed lock (e.g., ShedLock) to prevent concurrent bucket traversals.
+- **Email Delivery Verification Pending:** Production email integration is wired via the Resend HTTPS API (`ResendEmailService`) over port 443 because Render Free blocks outbound SMTP ports. Live end-to-end recipient email delivery verification is pending configuration of a verified sender domain (`RESEND_FROM_ADDRESS`).
+- **AI Infrastructure (Local Ollama vs. Production `none`):** Local Ollama (`qwen3:4b`) classification is supported in `dev` and `docker` profiles. In production (`application-prod.properties`), `APP_AI_PROVIDER` defaults to `none` and no cloud LLM adapter or hosted Ollama service is active, so production LLM inference is unavailable and classification relies solely on deterministic rule-based matching (`GET /api/ai/health` returns `503 Service Unavailable`).
 
-For complete production deployment instructions, review [DEPLOYMENT.md](file:///c:/study/ai-support-platform/DEPLOYMENT.md).
+For complete production deployment instructions, review [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ---
 
@@ -570,9 +577,10 @@ For complete production deployment instructions, review [DEPLOYMENT.md](file:///
 
 ## Future Improvements
 
-- **Distributed Locks (ShedLock):** Implement distributed database locks for background reconciliation across multi-pod Kubernetes deployments.
-- **Real-Time Push Notifications:** Transition from client-side polling to WebSocket or Server-Sent Events (SSE) for instant ticket assignment and comment alerts.
-- **Cloud AI Provider Adapters:** Extend the AI classification SPI to support OpenAI / Gemini API providers alongside Ollama.
+- **Cloudflare R2 & Verified Email Activation:** Activate Cloudflare R2 persistent attachment storage in production and complete live recipient delivery verification via a verified Resend domain.
+- **Cloud AI Provider Adapters:** Extend the AI classification SPI to support production cloud LLM providers (e.g., OpenAI / Gemini API) alongside local Ollama.
+- **Distributed Locks (ShedLock):** Implement distributed database locks for background reconciliation across multi-pod deployments.
+- **Real-Time Push Notifications:** Transition from 30-second client-side polling to WebSocket or Server-Sent Events (SSE) for instant ticket assignment and comment alerts.
 - **Observability Export:** Add OpenTelemetry tracing and Prometheus metric exporters for enterprise Grafana dashboard visualization.
 
 ---

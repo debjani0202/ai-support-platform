@@ -141,7 +141,7 @@ describe('TicketDetailPage — Attachments Integration', () => {
     renderPage('/tickets/1');
 
     // Badge populates from totalElements before clicking Attachments tab
-    const attachmentsTab = await screen.findByRole('button', { name: /Attachments/i });
+    const attachmentsTab = await screen.findByRole('tab', { name: /Attachments/i });
     await waitFor(() => {
       expect(getAttachmentsSpy).toHaveBeenCalledTimes(1);
       expect(getAttachmentsSpy).toHaveBeenCalledWith(1, { page: 0, size: 10 });
@@ -185,7 +185,7 @@ describe('TicketDetailPage — Attachments Integration', () => {
 
     renderPage('/tickets/1', 2);
 
-    const attachmentsTabFirst = await screen.findByRole('button', { name: /Attachments/i });
+    const attachmentsTabFirst = await screen.findByRole('tab', { name: /Attachments/i });
     await waitFor(() => {
       expect(attachmentsTabFirst).toHaveTextContent('3');
     });
@@ -198,9 +198,12 @@ describe('TicketDetailPage — Attachments Integration', () => {
     await waitFor(() => {
       expect(getTicketSpy).toHaveBeenCalledWith(2);
       expect(getAttachmentsSpy).toHaveBeenCalledWith(2, { page: 0, size: 10 });
-      expect(screen.getByRole('button', { name: /Attachments/i })).toHaveTextContent('1');
-      expect(screen.getByText('vpn-debug.log.txt')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Attachments/i })).toHaveTextContent('1');
+      expect(screen.getByRole('tab', { name: /Discussion/i })).toHaveAttribute('aria-selected', 'true');
     });
+
+    fireEvent.click(screen.getByRole('tab', { name: /Attachments/i }));
+    expect(screen.getByText('vpn-debug.log.txt')).toBeInTheDocument();
     expect(screen.queryByText('invoice-april.pdf')).not.toBeInTheDocument();
   });
 
@@ -225,7 +228,7 @@ describe('TicketDetailPage — Attachments Integration', () => {
 
     renderPage('/tickets/1');
 
-    const attachmentsTab = await screen.findByRole('button', { name: /Attachments/i });
+    const attachmentsTab = await screen.findByRole('tab', { name: /Attachments/i });
     await waitFor(() => expect(attachmentsTab).toHaveTextContent('25'));
     fireEvent.click(attachmentsTab);
 
@@ -333,7 +336,7 @@ describe('TicketDetailPage — Attachments Integration', () => {
 
     renderPage('/tickets/1');
 
-    const attachmentsTab = await screen.findByRole('button', { name: /Attachments/i });
+    const attachmentsTab = await screen.findByRole('tab', { name: /Attachments/i });
     await waitFor(() => expect(attachmentsTab).toHaveTextContent('1'));
     fireEvent.click(attachmentsTab);
 
@@ -345,7 +348,7 @@ describe('TicketDetailPage — Attachments Integration', () => {
 
     await waitFor(() => {
       expect(screen.getByText('receipt.png')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Attachments/i })).toHaveTextContent('2');
+      expect(screen.getByRole('tab', { name: /Attachments/i })).toHaveTextContent('2');
       expect(getAuditSpy).toHaveBeenCalledTimes(2);
     });
 
@@ -355,7 +358,7 @@ describe('TicketDetailPage — Attachments Integration', () => {
 
     await waitFor(() => {
       expect(screen.queryByText('receipt.png')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Attachments/i })).toHaveTextContent('1');
+      expect(screen.getByRole('tab', { name: /Attachments/i })).toHaveTextContent('1');
       expect(getAuditSpy).toHaveBeenCalledTimes(3);
     });
   });
@@ -390,7 +393,7 @@ describe('TicketDetailPage — Attachments Integration', () => {
 
     renderPage('/tickets/1');
 
-    const attachmentsTab = await screen.findByRole('button', { name: /Attachments/i });
+    const attachmentsTab = await screen.findByRole('tab', { name: /Attachments/i });
     await waitFor(() => expect(attachmentsTab).toHaveTextContent('1'));
     fireEvent.click(attachmentsTab);
 
@@ -462,7 +465,7 @@ describe('TicketDetailPage — Attachments Integration', () => {
 
     renderPage('/tickets/1');
 
-    const attachmentsTab = await screen.findByRole('button', { name: /Attachments/i });
+    const attachmentsTab = await screen.findByRole('tab', { name: /Attachments/i });
     await waitFor(() => expect(attachmentsTab).toHaveTextContent('10'));
     fireEvent.click(attachmentsTab);
 
@@ -478,7 +481,7 @@ describe('TicketDetailPage — Attachments Integration', () => {
       expect(getAttachmentsSpy).toHaveBeenNthCalledWith(3, 1, { page: 1, size: 10 });
       expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
       expect(screen.getByText('page-2-upload.pdf')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Attachments/i })).toHaveTextContent('11');
+      expect(screen.getByRole('tab', { name: /Attachments/i })).toHaveTextContent('11');
       expect(getAuditSpy).toHaveBeenCalledTimes(2);
     });
   });
@@ -541,7 +544,7 @@ describe('TicketDetailPage — Attachments Integration', () => {
 
     renderPage('/tickets/1');
 
-    const attachmentsTab = await screen.findByRole('button', { name: /Attachments/i });
+    const attachmentsTab = await screen.findByRole('tab', { name: /Attachments/i });
     await waitFor(() => expect(attachmentsTab).toHaveTextContent('11'));
     fireEvent.click(attachmentsTab);
 
@@ -559,7 +562,7 @@ describe('TicketDetailPage — Attachments Integration', () => {
       expect(getAttachmentsSpy).toHaveBeenNthCalledWith(4, 1, { page: 0, size: 10 });
       expect(screen.getByText('invoice-april.pdf')).toBeInTheDocument();
       expect(screen.queryByText('last-item-page-2.png')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Attachments/i })).toHaveTextContent('10');
+      expect(screen.getByRole('tab', { name: /Attachments/i })).toHaveTextContent('10');
       expect(getAuditSpy).toHaveBeenCalledTimes(2);
     });
   });
@@ -574,7 +577,7 @@ describe('TicketDetailPage — Attachments Integration', () => {
 
     renderPage('/tickets/1');
 
-    const attachmentsTab = await screen.findByRole('button', { name: /Attachments/i });
+    const attachmentsTab = await screen.findByRole('tab', { name: /Attachments/i });
     await waitFor(() => {
       expect(getAttachmentsSpy).toHaveBeenCalledTimes(1);
       expect(attachmentsTab).toHaveTextContent('0');
@@ -589,7 +592,7 @@ describe('TicketDetailPage — Attachments Integration', () => {
       expect(getAttachmentsSpy).toHaveBeenCalledTimes(2);
       expect(getAttachmentsSpy).toHaveBeenNthCalledWith(2, 1, { page: 0, size: 10 });
       expect(screen.getByText('invoice-april.pdf')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Attachments/i })).toHaveTextContent('3');
+      expect(screen.getByRole('tab', { name: /Attachments/i })).toHaveTextContent('3');
     });
   });
 });

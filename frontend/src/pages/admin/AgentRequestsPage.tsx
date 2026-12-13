@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from 'react';
-import { AppNavbar } from '@/components/layout/AppNavbar';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import {
@@ -118,11 +117,8 @@ export function AgentRequestsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <AppNavbar />
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
-        {/* Page Header */}
+    <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+      {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
@@ -483,7 +479,6 @@ export function AgentRequestsPage() {
             </div>
           </div>
         )}
-      </main>
-    </div>
+      </div>
   );
 }

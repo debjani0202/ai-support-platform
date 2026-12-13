@@ -1,7 +1,8 @@
 import { describe, expect, it, afterEach, vi } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CustomerDashboardView } from '@/components/dashboard/CustomerDashboardView';
+import { ThemeProvider } from '@/context/ThemeContext';
 import * as ticketsApi from '@/lib/api/tickets';
 
 vi.mock('@/lib/api/tickets');
@@ -34,7 +35,7 @@ describe('CustomerDashboardView', () => {
     },
   ];
 
-  it('renders top navbar with brand logo and rounded navigation pills', () => {
+  it('renders dashboard view container with personalized greeting and user name', () => {
     render(
       <MemoryRouter>
         <CustomerDashboardView
@@ -46,14 +47,13 @@ describe('CustomerDashboardView', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getAllByText('AI Support Platform').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Dashboard').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Welcome back,/i)).toBeDefined();
+    expect(screen.getByText(/Debjani Mondal!/i)).toBeDefined();
     expect(screen.getAllByText('My Tickets').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Submit Ticket').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Debjani Mondal').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('renders blue-purple gradient hero with dynamic greeting and floating badges', () => {
+  it('renders refined hero with dynamic greeting and feature callouts', () => {
     render(
       <MemoryRouter>
         <CustomerDashboardView
@@ -70,11 +70,12 @@ describe('CustomerDashboardView', () => {
       screen.getByText(/AI-Powered Support Ticket Management Platform/i)
     ).toBeDefined();
     expect(
-      screen.getByText(/Create, track, and resolve your support requests with the help of AI/i)
+      screen.getByText(/Create, track, and resolve your support requests with automated classification/i)
     ).toBeDefined();
     expect(screen.getByText('AI Classifies')).toBeDefined();
-    expect(screen.getByText('Faster')).toBeDefined();
-    expect(screen.getByText('Your Support,')).toBeDefined();
+    expect(screen.getByText('Smart Priority')).toBeDefined();
+    expect(screen.getByText('Faster Resolution')).toBeDefined();
+    expect(screen.getByText('Your Support')).toBeDefined();
   });
 
   it('renders the four pastel ticket statistics cards with accurate counts', () => {
@@ -180,53 +181,7 @@ describe('CustomerDashboardView', () => {
     expect(screen.getByText(/Secure & Reliable/i)).toBeDefined();
   });
 
-  it('toggles mobile navigation drawer and handles escape key closing', () => {
-    render(
-      <MemoryRouter>
-        <CustomerDashboardView
-          user={mockUser}
-          isPreview={true}
-          initialStats={{ total: 0, open: 0, inProgress: 0, resolved: 0 }}
-        />
-      </MemoryRouter>
-    );
-
-    const toggleButton = screen.getByLabelText('Toggle navigation menu');
-    expect(toggleButton.getAttribute('aria-expanded')).toBe('false');
-
-    // Open mobile menu
-    fireEvent.click(toggleButton);
-    expect(toggleButton.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText('debjani8650@gmail.com')).toBeDefined();
-    expect(screen.getByText('Change Password')).toBeDefined();
-    expect(screen.getByText('Sign Out')).toBeDefined();
-
-    // Press Escape to close
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(toggleButton.getAttribute('aria-expanded')).toBe('false');
-  });
-
-  it('renders authenticated footer with verified internal links and dynamic copyright', () => {
-    render(
-      <MemoryRouter>
-        <CustomerDashboardView
-          user={mockUser}
-          isPreview={true}
-          initialStats={{ total: 0, open: 0, inProgress: 0, resolved: 0 }}
-        />
-      </MemoryRouter>
-    );
-
-    const footerNav = screen.getByLabelText('Footer Navigation');
-    expect(footerNav).toBeDefined();
-
-    const currentYear = new Date().getFullYear().toString();
-    expect(screen.getByText(new RegExp(currentYear))).toBeDefined();
-    expect(screen.getByText(/All rights reserved/i)).toBeDefined();
-    expect(screen.getAllByText('Notifications').length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('renders role-specific navigation and action cards for AGENT role', () => {
+  it('renders role-specific action cards for AGENT role', () => {
     const mockAgent = {
       name: 'Agent Sarah',
       email: 'agent.sarah@support.ai',
@@ -244,7 +199,7 @@ describe('CustomerDashboardView', () => {
       </MemoryRouter>
     );
 
-    // Agent navigation should show "Assigned Tickets" and "Submit Ticket"
+    // Agent hero action link should show "Assigned Tickets" and "Submit Ticket"
     expect(screen.getAllByText('Assigned Tickets').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Submit Ticket').length).toBeGreaterThanOrEqual(1);
 
@@ -253,7 +208,7 @@ describe('CustomerDashboardView', () => {
     expect(screen.getByText('Submit a New Ticket')).toBeDefined();
   });
 
-  it('renders role-specific navigation and hides ticket creation actions for ADMIN role', () => {
+  it('renders role-specific action cards and hides ticket creation actions for ADMIN role', () => {
     const mockAdmin = {
       name: 'Admin Chief',
       email: 'admin@support.ai',
@@ -271,34 +226,15 @@ describe('CustomerDashboardView', () => {
       </MemoryRouter>
     );
 
-    // Admin navigation should show "All Tickets" and "Agent Requests"
+    // Admin should see "All Tickets" in hero action
     expect(screen.getAllByText('All Tickets').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Agent Requests').length).toBeGreaterThanOrEqual(1);
 
-    // Admin should NOT see "Submit Ticket" in nav or "Submit a New Ticket" action card
+    // Admin should NOT see "Submit Ticket" in hero or "Submit a New Ticket" action card
     expect(screen.queryByText('Submit Ticket')).toBeNull();
     expect(screen.queryByText('Submit a New Ticket')).toBeNull();
 
     // Admin quick-action card should show "View All Tickets" (header & button)
     expect(screen.getAllByText('View All Tickets').length).toBe(2);
-  });
-
-  it('renders Profile and Change Password links in mobile navigation menu', () => {
-    render(
-      <MemoryRouter>
-        <CustomerDashboardView
-          user={mockUser}
-          isPreview={true}
-          initialStats={{ total: 1, open: 1, inProgress: 0, resolved: 0 }}
-        />
-      </MemoryRouter>
-    );
-
-    const toggleButton = screen.getByLabelText('Toggle navigation menu');
-    fireEvent.click(toggleButton);
-
-    expect(screen.getByText('Profile')).toBeDefined();
-    expect(screen.getByText('Change Password')).toBeDefined();
   });
 
   it('calls getTicketStatsApi and displays stats cards with returned values', async () => {
@@ -388,5 +324,98 @@ describe('CustomerDashboardView', () => {
 
     // Recent tickets still load successfully
     expect((await screen.findAllByText('#38')).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('hides Create Your First Ticket empty-state action for AGENT and ADMIN roles', () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <CustomerDashboardView
+          user={{ name: 'Agent Sarah', email: 'agent@support.ai', role: 'AGENT', userId: 55 }}
+          isPreview={true}
+          initialStats={{ total: 0, open: 0, inProgress: 0, resolved: 0 }}
+          initialTickets={[]}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('No assigned tickets yet')).toBeDefined();
+    expect(screen.queryByText('Create Your First Ticket')).toBeNull();
+
+    rerender(
+      <MemoryRouter>
+        <CustomerDashboardView
+          user={{ name: 'Admin Chief', email: 'admin@support.ai', role: 'ADMIN', userId: 1 }}
+          isPreview={true}
+          initialStats={{ total: 0, open: 0, inProgress: 0, resolved: 0 }}
+          initialTickets={[]}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('No support tickets yet')).toBeDefined();
+    expect(screen.queryByText('Create Your First Ticket')).toBeNull();
+  });
+
+  it('recovers from recent tickets fetch failure when Retry Loading Tickets is clicked', async () => {
+    vi.mocked(ticketsApi.getTicketStatsApi).mockResolvedValue({
+      total: 1,
+      open: 1,
+      inProgress: 0,
+      resolved: 0,
+    });
+    vi.mocked(ticketsApi.getTicketsApi)
+      .mockRejectedValueOnce(new Error('Network timeout'))
+      .mockResolvedValueOnce({
+        content: mockTickets,
+        page: 0,
+        size: 5,
+        totalElements: 1,
+        totalPages: 1,
+        first: true,
+        last: true,
+      });
+
+    render(
+      <MemoryRouter>
+        <CustomerDashboardView user={mockUser} isPreview={false} />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Failed to load recent tickets')).toBeDefined();
+    const retryBtn = screen.getByRole('button', { name: /Retry Loading Tickets/i });
+    fireEvent.click(retryBtn);
+
+    expect((await screen.findAllByText('#38')).length).toBeGreaterThanOrEqual(1);
+    expect(ticketsApi.getTicketsApi).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders complete dark theme support across dashboard sections under ThemeProvider', () => {
+    localStorage.setItem('ai_support_theme_preference', 'dark');
+
+    const { container } = render(
+      <ThemeProvider>
+        <MemoryRouter>
+          <CustomerDashboardView
+            user={mockUser}
+            isPreview={true}
+            initialStats={{ total: 4, open: 1, inProgress: 2, resolved: 1 }}
+            initialTickets={mockTickets}
+          />
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(screen.getByText('Your latest support inquiries and current statuses')).toBeDefined();
+
+    // Ensure dark surface variants exist across KPI, quick-action, recent tickets, and workflow sections
+    const darkSurfaceCards = container.querySelectorAll('.dark\\:bg-slate-900');
+    expect(darkSurfaceCards.length).toBeGreaterThanOrEqual(8);
+
+    // Ensure no rotated duplicate arrow remains on View Tickets button
+    expect(container.querySelector('.rotate-45')).toBeNull();
+
+    localStorage.removeItem('ai_support_theme_preference');
+    document.documentElement.classList.remove('dark');
   });
 });

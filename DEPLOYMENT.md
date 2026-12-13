@@ -1,6 +1,19 @@
 # Production Deployment & Storage Safeguards Guide
 
-This document describes production deployment procedures, mandatory environment configurations, and Cloudflare R2 object storage safeguards for the AI Support Ticket Management Platform.
+This document describes production deployment topology, mandatory environment configurations, operational limitations, and Cloudflare R2 object storage safeguards for the AI Support Ticket Management Platform.
+
+---
+
+## 0. Current Live Deployment Topology & Operational Status
+
+- **Frontend (Cloudflare Pages):** [https://ai-support-platform-frontend.pages.dev](https://ai-support-platform-frontend.pages.dev)
+- **API Communication & Reverse Proxy (Cloudflare Pages Functions):** Browser clients send same-origin `/api/*` requests (`VITE_API_BASE_URL` blank in `frontend/.env.production`). [`frontend/functions/api/[[catchall]].ts`](frontend/functions/api/%5B%5Bcatchall%5D%5D.ts) strips untrusted forwarding headers, validates `CF-Connecting-IP`, injects `X-Proxy-Secret`, `X-Real-Client-IP`, `X-Forwarded-For`, `X-Forwarded-Host`, and `X-Forwarded-Proto`, and forwards requests to the Render backend.
+- **Backend (Render Free — Docker):** Multi-stage Docker image (`eclipse-temurin:25-jre`) running Spring Boot `4.1.1` with `SPRING_PROFILES_ACTIVE=prod`. `ProxyAuthenticationFilter` rejects unproxied API requests lacking the shared `X-Proxy-Secret` header (exempting `OPTIONS` preflight, `/api/health`, and `/actuator/health`).
+  - **Cold-Start Limitation:** Render Free spins down inactive web services after idle periods; the first request after an idle window incurs container cold-start latency.
+- **Database (Neon PostgreSQL 17):** Runtime traffic uses a dedicated least-privilege PostgreSQL role (`ai_support_app`; `postgres` superuser is rejected by `ProductionSecurityValidator`). Flyway is fail-closed disabled in `prod` (`spring.flyway.enabled=false`); schema migrations run out-of-band via `FlywayMigrationRunner` against Neon's direct compute endpoint.
+- **Email Delivery (Resend HTTPS):** Configured with `APP_EMAIL_PROVIDER=resend` (`ResendEmailService` over HTTPS port 443, as Render Free blocks outbound SMTP ports). Live end-to-end recipient email delivery verification is **pending** (requires configuring a verified sender domain in `RESEND_FROM_ADDRESS`).
+- **Attachment Storage (Ephemeral Render Disk vs. Ready R2):** Although `application-prod.properties` defaults `app.attachments.storage-provider` to `r2`, the active Render deployment currently runs with `APP_ATTACHMENTS_STORAGE_PROVIDER=local`. **Render's local container filesystem is ephemeral and does not guarantee persistence across restarts, sleeps, or redeployments** (database metadata in Neon persists, but local files can be lost). Cloudflare R2 (`R2AttachmentStorageService` and `R2OrphanReconciliationService`) is implemented and unit-tested, but **not yet activated** in production.
+- **AI Classification (`APP_AI_PROVIDER=none`):** Production defaults to `none`, running deterministic rule-based category and priority matching only. Local Ollama (`qwen3:4b`) is supported in local `dev`/`docker` setups, while production cloud LLM inference is **currently unavailable / pending**.
 
 ---
 
@@ -23,17 +36,27 @@ When creating an API token in the Cloudflare Dashboard:
 
 ## 2. Required Production Environment Variables
 
-Configure the following environment variables in production (e.g. AWS ECS, Kubernetes Secrets, or production `.env`):
+Configure the following environment variables for production deployment across **Render (Backend)**, **Cloudflare Pages (Frontend & Proxy)**, and **Out-of-Band Neon Migration / Bootstrap**:
+
+### Render Backend Environment Variables
 
 | Environment Variable | Description | Production Requirement |
 | :--- | :--- | :--- |
-| `SPRING_PROFILES_ACTIVE` | Active Spring profile | Must include `prod` (e.g. `prod` or `docker,prod`) |
-| `DB_PASSWORD` | PostgreSQL database user password | Strong, secure password |
+| `SPRING_PROFILES_ACTIVE` | Active Spring profile | Must include `prod` (e.g. `prod`) |
+| `SPRING_DATASOURCE_URL` | Neon PostgreSQL runtime JDBC URL | Full `jdbc:postgresql://...` URL with TLS (`?sslmode=verify-full`); defaults to `DB_HOST`/`DB_PORT`/`DB_NAME` if unset |
+| `DB_USER` | Least-privilege runtime PostgreSQL user | Dedicated runtime role (e.g. `ai_support_app`; superuser `postgres` rejected by `ProductionSecurityValidator`) |
+| `DB_PASSWORD` | Runtime PostgreSQL user password | Strong, secure password |
 | `JWT_SECRET` | Base64-encoded 256-bit HMAC secret | Minimum 32 random bytes, base64 encoded |
-| `APP_FRONTEND_URL` | Production frontend application URL | Must be absolute HTTPS (e.g. `https://support.example.com`) |
-| `APP_CORS_ALLOWED_ORIGINS` | Permitted browser origins | Explicit HTTPS origins; no wildcards, no localhost |
-| `APP_EMAIL_PROVIDER` | Email provider selection | `gmail` (or enterprise SMTP provider); `console` rejected |
-| `APP_ATTACHMENTS_STORAGE_PROVIDER` | Attachment storage provider | `r2` for cloud object storage, or `local` |
+| `APP_PROXY_SECRET` | Reverse-proxy shared secret | Mandatory high-entropy secret matching Cloudflare Pages `PROXY_SECRET` |
+| `APP_AUTH_COOKIE_SECURE` | Refresh cookie `Secure` flag | Defaults to `true` in `prod` (required by `ProductionSecurityValidator`; cookies use `HttpOnly`, `SameSite=Lax`, `Path=/api/auth`) |
+| `APP_FRONTEND_URL` | Production frontend application URL | Must be absolute HTTPS (e.g. `https://ai-support-platform-frontend.pages.dev`) |
+| `APP_CORS_ALLOWED_ORIGINS` | Permitted browser origins | Explicit HTTPS origins (e.g. `https://ai-support-platform-frontend.pages.dev`); no wildcards, no localhost |
+| `APP_EMAIL_PROVIDER` | Email provider selection | Defaults to `resend` in `prod` (`gmail`/`smtp` also supported; `console` rejected) |
+| `RESEND_API_KEY` | Resend HTTPS API key | Required when `APP_EMAIL_PROVIDER=resend` |
+| `RESEND_FROM_ADDRESS` | Verified Resend sender identity | Required for `resend` (`ProductionSecurityValidator` rejects blank); live delivery requires a verified domain address rather than `onboarding@resend.dev` |
+| `MANAGEMENT_HEALTH_MAIL_ENABLED` | Actuator mail health indicator toggle | Defaults to `false` in `prod` (outbound SMTP ports are blocked on Render Free); set Render Health Check Path to `/api/health` |
+| `APP_AI_PROVIDER` | Production AI classifier mode | Defaults to `none` in `prod` (deterministic rule-based classification only; cloud LLM inference pending) |
+| `APP_ATTACHMENTS_STORAGE_PROVIDER` | Attachment storage provider | Defaults to `r2` in `application-prod.properties`; currently set to `local` on Render (ephemeral storage) until R2 credentials are activated |
 | `APP_ATTACHMENTS_R2_ENDPOINT` | Cloudflare R2 S3 API endpoint URL | `https://<account-id>.r2.cloudflarestorage.com` |
 | `APP_ATTACHMENTS_R2_BUCKET` | Dedicated Cloudflare R2 bucket name | Exclusively dedicated bucket name |
 | `APP_ATTACHMENTS_R2_ACCESS_KEY` | Cloudflare R2 API token access key | Bucket-scoped access key |
@@ -41,6 +64,23 @@ Configure the following environment variables in production (e.g. AWS ECS, Kuber
 | `APP_ATTACHMENTS_R2_REGION` | S3 region identifier for R2 | `auto` |
 | `APP_ATTACHMENTS_R2_RECONCILIATION_ENABLED` | Background orphan cleanup toggle | **`false` by default**; see activation protocol below |
 | `APP_ATTACHMENTS_R2_DEDICATED_BUCKET_VERIFIED` | Operator dedicated bucket acknowledgement | **`false` by default**; see activation protocol below |
+
+### Cloudflare Pages Frontend & Functions Proxy Variables
+
+| Environment Variable | Where Configured | Production Requirement |
+| :--- | :--- | :--- |
+| `VITE_API_BASE_URL` | Pages Build Environment | Leave **empty** (`""`) so requests route relative to `/api` via the same-origin Pages Functions proxy |
+| `BACKEND_URL` | Pages Functions Runtime Binding | Root Render backend HTTPS origin (e.g. `https://your-service.onrender.com`, without trailing `/api`) |
+| `PROXY_SECRET` | Pages Functions Runtime Binding | Must match `APP_PROXY_SECRET` configured on Render |
+
+### Out-of-Band Neon Migration & One-Time Admin Bootstrap Variables
+
+| Environment Variable | Context | Requirement |
+| :--- | :--- | :--- |
+| `FLYWAY_URL` | Local/CI `flywayMigrate` CLI | Neon **direct compute** JDBC URL (`?sslmode=verify-full`); pooled (`-pooler.` / port `6543`) endpoints are rejected |
+| `FLYWAY_USER` | Local/CI `flywayMigrate` CLI | Schema migration owner role (e.g. `ai_support_db_owner`, matching `scripts/01`–`04`) |
+| `FLYWAY_PASSWORD` | Local/CI `flywayMigrate` CLI | Migration role password |
+| `APP_ADMIN_PROVISION` | One-time Admin bootstrap run | Set `true` only during initial bootstrap with `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optional `ADMIN_NAME`; remove afterwards |
 
 ---
 

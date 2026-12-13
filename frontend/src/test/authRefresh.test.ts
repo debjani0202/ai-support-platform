@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
-import axios from 'axios';
+import axios, { type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import {
   apiClient,
   isPublicEndpoint,
@@ -9,6 +9,7 @@ import {
   clearStoredSession,
   getAuthEpoch,
   bumpAuthEpoch,
+  type CustomRequestConfig,
 } from '@/lib/api/client';
 import * as authApi from '@/lib/api/auth';
 import type { StoredSession, LoginResponse } from '@/types/auth.types';
@@ -16,6 +17,33 @@ import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import React from 'react';
 import { AuthProvider } from '@/context/AuthContext';
 import { useAuth } from '@/hooks/useAuth';
+
+interface AxiosInterceptorHandler<T> {
+  fulfilled: (value: T) => T | Promise<T>;
+  rejected: (error: unknown) => Promise<AxiosResponse>;
+}
+
+interface AxiosInterceptorManagerMock<T> {
+  handlers: Array<AxiosInterceptorHandler<T>>;
+}
+
+interface MockRejectedAxiosError {
+  config?: Partial<CustomRequestConfig>;
+  response?: {
+    status?: number;
+    data?: unknown;
+  };
+  message?: string;
+  isAxiosError?: boolean;
+}
+
+function getRequestInterceptor() {
+  return (apiClient.interceptors.request as unknown as AxiosInterceptorManagerMock<InternalAxiosRequestConfig>).handlers[0];
+}
+
+function getResponseInterceptor() {
+  return (apiClient.interceptors.response as unknown as AxiosInterceptorManagerMock<AxiosResponse>).handlers[0];
+}
 
 // Helper to create a valid base64-encoded JWT with an expiration claim
 function createTestJwt(expSecondsFromNow = 3600): string {
@@ -53,7 +81,7 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
-    delete (navigator as any).locks;
+    delete (navigator as unknown as { locks?: unknown }).locks;
 
     // Configure apiClient default adapter to avoid real network calls during replay
     apiClient.defaults.adapter = async (config) => {
@@ -71,7 +99,7 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
     cleanup();
     localStorage.clear();
     vi.restoreAllMocks();
-    delete (navigator as any).locks;
+    delete (navigator as unknown as { locks?: unknown }).locks;
   });
 
   // 1. Exact Public Endpoint Matching & Case Preservation
@@ -118,18 +146,18 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
       localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
 
       // Test protected endpoint
-      const protectedConfig: any = { url: '/api/tickets', headers: {} };
-      const interceptedProtected = (apiClient.interceptors.request as any).handlers[0].fulfilled(protectedConfig);
-      expect(interceptedProtected.headers.Authorization).toBe(`Bearer ${validToken}`);
+      const protectedConfig: Partial<CustomRequestConfig> = { url: '/api/tickets', headers: {} as unknown as CustomRequestConfig['headers'] };
+      const interceptedProtected = getRequestInterceptor().fulfilled(protectedConfig as InternalAxiosRequestConfig) as CustomRequestConfig;
+      expect(interceptedProtected.headers?.Authorization).toBe(`Bearer ${validToken}`);
       expect(interceptedProtected._sentToken).toBe(validToken);
 
       // Test public endpoint
-      const publicConfig: any = {
+      const publicConfig: Partial<CustomRequestConfig> = {
         url: '/api/auth/refresh-token',
-        headers: { Authorization: `Bearer ${validToken}` },
+        headers: { Authorization: `Bearer ${validToken}` } as unknown as CustomRequestConfig['headers'],
       };
-      const interceptedPublic = (apiClient.interceptors.request as any).handlers[0].fulfilled(publicConfig);
-      expect(interceptedPublic.headers.Authorization).toBeUndefined();
+      const interceptedPublic = getRequestInterceptor().fulfilled(publicConfig as InternalAxiosRequestConfig) as CustomRequestConfig;
+      expect(interceptedPublic.headers?.Authorization).toBeUndefined();
     });
   });
 
@@ -157,19 +185,19 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
       expect(raw).not.toBeNull();
       const stored = JSON.parse(raw!);
       expect(stored.accessToken).toBe(loginResp.accessToken);
-      expect((stored as any).refreshToken).toBeUndefined();
+      expect((stored as Record<string, unknown>).refreshToken).toBeUndefined();
     });
   });
 
   // 3. Guest Request Protection
   describe('3. Protected-Request Refresh Guard', () => {
     it('does not attempt refresh if original request never had an access token attached', async () => {
-      const error: any = {
-        config: { url: '/api/tickets', headers: {} }, // No _sentToken
+      const error: MockRejectedAxiosError = {
+        config: { url: '/api/tickets', headers: {} as unknown as CustomRequestConfig['headers'] }, // No _sentToken
         response: { status: 401, data: { message: 'Unauthorized' } },
       };
 
-      const responseHandler = (apiClient.interceptors.response as any).handlers[0].rejected;
+      const responseHandler = getResponseInterceptor().rejected;
       await expect(responseHandler(error)).rejects.toMatchObject({
         status: 401,
       });
@@ -185,7 +213,7 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
       const newToken = createTestJwt(7200);
 
       // Mock raw axios.post for refresh call
-      (axios.post as any).mockResolvedValueOnce({
+      vi.mocked(axios.post).mockResolvedValueOnce({
         data: {
           userId: 1,
           name: 'Debjani',
@@ -196,18 +224,18 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
         },
       });
 
-      const responseHandler = (apiClient.interceptors.response as any).handlers[0].rejected;
+      const responseHandler = getResponseInterceptor().rejected;
 
-      const req1: any = {
-        config: { url: '/api/tickets/1', headers: { Authorization: `Bearer ${initialToken}` }, _sentToken: initialToken },
+      const req1: MockRejectedAxiosError = {
+        config: { url: '/api/tickets/1', headers: { Authorization: `Bearer ${initialToken}` } as unknown as CustomRequestConfig['headers'], _sentToken: initialToken },
         response: { status: 401 },
       };
-      const req2: any = {
-        config: { url: '/api/tickets/2', headers: { Authorization: `Bearer ${initialToken}` }, _sentToken: initialToken },
+      const req2: MockRejectedAxiosError = {
+        config: { url: '/api/tickets/2', headers: { Authorization: `Bearer ${initialToken}` } as unknown as CustomRequestConfig['headers'], _sentToken: initialToken },
         response: { status: 401 },
       };
-      const req3: any = {
-        config: { url: '/api/tickets/3', headers: { Authorization: `Bearer ${initialToken}` }, _sentToken: initialToken },
+      const req3: MockRejectedAxiosError = {
+        config: { url: '/api/tickets/3', headers: { Authorization: `Bearer ${initialToken}` } as unknown as CustomRequestConfig['headers'], _sentToken: initialToken },
         response: { status: 401 },
       };
 
@@ -250,9 +278,9 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
         configurable: true,
       });
 
-      const responseHandler = (apiClient.interceptors.response as any).handlers[0].rejected;
-      const req: any = {
-        config: { url: '/api/tickets/5', headers: { Authorization: `Bearer ${oldToken}` }, _sentToken: oldToken },
+      const responseHandler = getResponseInterceptor().rejected;
+      const req: MockRejectedAxiosError = {
+        config: { url: '/api/tickets/5', headers: { Authorization: `Bearer ${oldToken}` } as unknown as CustomRequestConfig['headers'], _sentToken: oldToken },
         response: { status: 401 },
       };
 
@@ -265,12 +293,12 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
     });
 
     it('coordinates via fallback jitter when navigator.locks is unavailable', async () => {
-      delete (navigator as any).locks;
+      delete (navigator as unknown as { locks?: unknown }).locks;
 
       const oldToken = createTestJwt(100);
       const freshToken = createTestJwt(3600);
 
-      (axios.post as any).mockResolvedValueOnce({
+      vi.mocked(axios.post).mockResolvedValueOnce({
         data: {
           userId: 1,
           name: 'Fallback User',
@@ -281,9 +309,9 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
         },
       });
 
-      const responseHandler = (apiClient.interceptors.response as any).handlers[0].rejected;
-      const req: any = {
-        config: { url: '/api/tickets/fallback', headers: { Authorization: `Bearer ${oldToken}` }, _sentToken: oldToken },
+      const responseHandler = getResponseInterceptor().rejected;
+      const req: MockRejectedAxiosError = {
+        config: { url: '/api/tickets/fallback', headers: { Authorization: `Bearer ${oldToken}` } as unknown as CustomRequestConfig['headers'], _sentToken: oldToken },
         response: { status: 401 },
       };
 
@@ -301,7 +329,7 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
       const winnerToken = createTestJwt(3600);
 
       // 1. Refresh call returns 409 TOKEN_ALREADY_ROTATED
-      (axios.post as any).mockRejectedValueOnce({
+      vi.mocked(axios.post).mockRejectedValueOnce({
         response: {
           status: 409,
           data: {
@@ -325,9 +353,9 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
         localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(winnerSession));
       }, 30);
 
-      const responseHandler = (apiClient.interceptors.response as any).handlers[0].rejected;
-      const req: any = {
-        config: { url: '/api/tickets/race', headers: { Authorization: `Bearer ${oldToken}` }, _sentToken: oldToken },
+      const responseHandler = getResponseInterceptor().rejected;
+      const req: MockRejectedAxiosError = {
+        config: { url: '/api/tickets/race', headers: { Authorization: `Bearer ${oldToken}` } as unknown as CustomRequestConfig['headers'], _sentToken: oldToken },
         response: { status: 401 },
       };
 
@@ -352,16 +380,16 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
       };
       localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
 
-      (axios.post as any).mockRejectedValueOnce({
+      vi.mocked(axios.post).mockRejectedValueOnce({
         response: { status: 401, data: { message: 'Refresh token invalid' } },
       });
 
       const eventSpy = vi.fn();
       window.addEventListener('auth:session-expired', eventSpy);
 
-      const responseHandler = (apiClient.interceptors.response as any).handlers[0].rejected;
-      const req: any = {
-        config: { url: '/api/tickets/dead', headers: { Authorization: `Bearer ${expiredToken}` }, _sentToken: expiredToken },
+      const responseHandler = getResponseInterceptor().rejected;
+      const req: MockRejectedAxiosError = {
+        config: { url: '/api/tickets/dead', headers: { Authorization: `Bearer ${expiredToken}` } as unknown as CustomRequestConfig['headers'], _sentToken: expiredToken },
         response: { status: 401 },
       };
 
@@ -385,16 +413,16 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
       };
       localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
 
-      (axios.post as any).mockRejectedValueOnce({
+      vi.mocked(axios.post).mockRejectedValueOnce({
         response: { status: 503, data: { message: 'Service Unavailable' } },
       });
 
       const eventSpy = vi.fn();
       window.addEventListener('auth:session-expired', eventSpy);
 
-      const responseHandler = (apiClient.interceptors.response as any).handlers[0].rejected;
-      const req: any = {
-        config: { url: '/api/tickets/offline', headers: { Authorization: `Bearer ${activeToken}` }, _sentToken: activeToken },
+      const responseHandler = getResponseInterceptor().rejected;
+      const req: MockRejectedAxiosError = {
+        config: { url: '/api/tickets/offline', headers: { Authorization: `Bearer ${activeToken}` } as unknown as CustomRequestConfig['headers'], _sentToken: activeToken },
         response: { status: 401 },
       };
 
@@ -412,8 +440,8 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
       const eventSpy = vi.fn();
       window.addEventListener('auth:session-expired', eventSpy);
 
-      const responseHandler = (apiClient.interceptors.response as any).handlers[0].rejected;
-      const req: any = {
+      const responseHandler = getResponseInterceptor().rejected;
+      const req: MockRejectedAxiosError = {
         config: { url: '/api/tickets/retry-loop', _retry: true, _sentToken: token },
         response: { status: 401 },
       };
@@ -427,9 +455,9 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
     });
 
     it('bypasses refresh on 403 Forbidden', async () => {
-      const responseHandler = (apiClient.interceptors.response as any).handlers[0].rejected;
-      const req: any = {
-        config: { url: '/api/admin/users', headers: {} },
+      const responseHandler = getResponseInterceptor().rejected;
+      const req: MockRejectedAxiosError = {
+        config: { url: '/api/admin/users', headers: {} as unknown as CustomRequestConfig['headers'] },
         response: { status: 403, data: { message: 'Access Denied' } },
       };
 
@@ -442,17 +470,17 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
   describe('8. Session Generation & Cancellation Guard (authEpoch)', () => {
     it('discards late refresh response if same-tab logout occurred while refresh was in-flight', async () => {
       const oldToken = createTestJwt(3600);
-      let resolveSlowRefresh: any;
-      (axios.post as any).mockImplementationOnce(
+      let resolveSlowRefresh: ((value: { data: LoginResponse }) => void) | undefined;
+      vi.mocked(axios.post).mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             resolveSlowRefresh = resolve;
           })
       );
 
-      const responseHandler = (apiClient.interceptors.response as any).handlers[0].rejected;
-      const req: any = {
-        config: { url: '/api/tickets/race', headers: { Authorization: `Bearer ${oldToken}` }, _sentToken: oldToken },
+      const responseHandler = getResponseInterceptor().rejected;
+      const req: MockRejectedAxiosError = {
+        config: { url: '/api/tickets/race', headers: { Authorization: `Bearer ${oldToken}` } as unknown as CustomRequestConfig['headers'], _sentToken: oldToken },
         response: { status: 401 },
       };
 
@@ -490,17 +518,17 @@ describe('Phase 4 Checkpoint 4: Frontend Refresh-Token Integration', () => {
 
     it('discards late refresh response if another tab logged out while refresh was in-flight', async () => {
       const oldToken = createTestJwt(3600);
-      let resolveSlowRefresh: any;
-      (axios.post as any).mockImplementationOnce(
+      let resolveSlowRefresh: ((value: { data: LoginResponse }) => void) | undefined;
+      vi.mocked(axios.post).mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             resolveSlowRefresh = resolve;
           })
       );
 
-      const responseHandler = (apiClient.interceptors.response as any).handlers[0].rejected;
-      const req: any = {
-        config: { url: '/api/tickets/race-tab', headers: { Authorization: `Bearer ${oldToken}` }, _sentToken: oldToken },
+      const responseHandler = getResponseInterceptor().rejected;
+      const req: MockRejectedAxiosError = {
+        config: { url: '/api/tickets/race-tab', headers: { Authorization: `Bearer ${oldToken}` } as unknown as CustomRequestConfig['headers'], _sentToken: oldToken },
         response: { status: 401 },
       };
 

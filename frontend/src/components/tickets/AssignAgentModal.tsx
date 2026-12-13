@@ -120,18 +120,18 @@ export function AssignAgentModal({
   return (
     <Dialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 animate-in fade-in duration-200" />
-        <Dialog.Content className="fixed left-[50%] top-[50%] z-50 w-full max-w-md translate-x-[-50%] translate-y-[-50%] rounded-xl bg-white p-6 shadow-xl border border-slate-200 animate-in zoom-in-95 duration-200 focus:outline-none">
+        <Dialog.Overlay className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs z-50 animate-in fade-in duration-200" />
+        <Dialog.Content className="fixed left-[50%] top-[50%] z-50 w-[calc(100%-2rem)] max-w-md max-h-[90vh] overflow-y-auto translate-x-[-50%] translate-y-[-50%] rounded-xl bg-white dark:bg-slate-900 p-6 shadow-xl border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 duration-200 focus:outline-none">
           <div className="flex items-start justify-between mb-4">
             <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600">
-                <UserCheck className="w-5 h-5" />
+              <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+                <UserCheck className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <Dialog.Title className="text-base font-bold text-slate-900">
+                <Dialog.Title className="text-base font-bold text-slate-900 dark:text-slate-100">
                   Assign Ticket #{ticket.id}
                 </Dialog.Title>
-                <Dialog.Description className="text-xs text-slate-500">
+                <Dialog.Description className="text-xs text-slate-500 dark:text-slate-400">
                   Assign this ticket to a support agent from the available agent directory.
                 </Dialog.Description>
               </div>
@@ -140,41 +140,47 @@ export function AssignAgentModal({
             <Dialog.Close asChild>
               <button
                 type="button"
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-md transition-colors"
+                className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 p-1 rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
                 aria-label="Close"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </Dialog.Close>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {fetchError && (
-              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-2">
+              <div
+                role="alert"
+                className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-2"
+              >
                 <div className="flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{fetchError}</span>
                 </div>
                 <button
                   type="button"
                   onClick={fetchAgents}
-                  className="inline-flex items-center gap-1 font-semibold text-rose-800 hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold text-rose-800 dark:text-rose-200 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded-sm cursor-pointer"
                 >
-                  <RefreshCw className="w-3 h-3" /> Retry
+                  <RefreshCw className="w-3 h-3" aria-hidden="true" /> Retry
                 </button>
               </div>
             )}
 
             {submitError && (
-              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+              <div
+                role="alert"
+                className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{submitError}</span>
               </div>
             )}
 
             {ticket.assignedTo !== null && !isLoadingAgents && !fetchError && !isCurrentAssigneeInList && (
-              <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+              <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                 <span>
                   The currently assigned agent (ID #{ticket.assignedTo}) is no longer available in the agent directory (e.g., role changed or demoted). Please select a new agent from the list below.
                 </span>
@@ -182,8 +188,8 @@ export function AssignAgentModal({
             )}
 
             {!isLoadingAgents && !fetchError && agents.length === 0 && (
-              <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+              <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                 <span>
                   No available support agents found in the system. New agents must be created or approved before tickets can be assigned.
                 </span>
@@ -193,14 +199,14 @@ export function AssignAgentModal({
             <div className="space-y-1.5 text-left">
               <label
                 htmlFor="agent-select"
-                className="block text-xs font-semibold uppercase tracking-wider text-slate-700"
+                className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
               >
                 Assignee
               </label>
 
               {isLoadingAgents ? (
-                <div className="flex h-10 w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">
-                  <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+                <div className="flex h-10 w-full items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-sm text-slate-500 dark:text-slate-400">
+                  <Loader2 className="w-4 h-4 animate-spin text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
                   <span>Loading agents...</span>
                 </div>
               ) : (
@@ -212,7 +218,7 @@ export function AssignAgentModal({
                     if (submitError) setSubmitError(null);
                   }}
                   disabled={isSubmitting || Boolean(fetchError) || agents.length === 0}
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors shadow-xs disabled:bg-slate-50 disabled:text-slate-400"
+                  className="flex h-10 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/60 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-indigo-500 dark:focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:focus:ring-indigo-400/20 transition-colors shadow-xs disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-500"
                 >
                   <option value="" disabled>
                     {agents.length === 0 ? 'No available agents' : 'Select an agent...'}
@@ -230,7 +236,7 @@ export function AssignAgentModal({
                 </select>
               )}
 
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {ticket.assignedTo !== null
                   ? isCurrentAssigneeInList && currentAssignedAgent
                     ? `Currently assigned to ${currentAssignedAgent.name}`

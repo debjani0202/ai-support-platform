@@ -1,3 +1,5 @@
 #!/bin/sh
 ./gradlew updateReadme || exit 1
-git add README.md
+if [ "${SKIP_README_STAGE:-0}" != "1" ]; then
+    git add README.md
+fi

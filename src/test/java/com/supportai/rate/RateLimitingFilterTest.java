@@ -171,6 +171,55 @@ class RateLimitingFilterTest {
         assertTrue(response21.getContentAsString().contains("User rate limit exceeded"));
     }
 
+    @Test
+    @DisplayName("Authenticated proxy clients from different real IPs have independent rate limit buckets")
+    void testIndependentRateLimitsForDistinctProxyClientIps() throws ServletException, IOException {
+        ClientIpResolver proxyAwareResolver = new ClientIpResolver("none", "", "proxy-secret-123");
+        RateLimitingFilter proxyFilter = new RateLimitingFilter(
+                ipRegistry,
+                userRegistry,
+                proxyAwareResolver,
+                objectMapper,
+                5, // login limit = 5
+                5, 5, 20, 60, 20, 60, 60
+        );
+
+        String ipClientA = "203.0.113.10";
+        String ipClientB = "198.51.100.20";
+
+        // Exhaust limit for Client A (5 requests on /api/auth/login)
+        for (int i = 1; i <= 5; i++) {
+            MockHttpServletRequest reqA = new MockHttpServletRequest("POST", "/api/auth/login");
+            reqA.setRemoteAddr("10.0.0.1"); // Render internal proxy IP
+            reqA.setAttribute(com.supportai.security.ProxyAuthenticationFilter.PROXY_AUTHENTICATED_ATTR, Boolean.TRUE);
+            reqA.addHeader("X-Real-Client-IP", ipClientA);
+            MockHttpServletResponse resA = new MockHttpServletResponse();
+
+            proxyFilter.doFilter(reqA, resA, filterChain);
+            assertEquals(HttpStatus.OK.value(), resA.getStatus(), "Client A request " + i + " must succeed");
+        }
+
+        // 6th request from Client A must be blocked with 429
+        MockHttpServletRequest reqA6 = new MockHttpServletRequest("POST", "/api/auth/login");
+        reqA6.setRemoteAddr("10.0.0.1");
+        reqA6.setAttribute(com.supportai.security.ProxyAuthenticationFilter.PROXY_AUTHENTICATED_ATTR, Boolean.TRUE);
+        reqA6.addHeader("X-Real-Client-IP", ipClientA);
+        MockHttpServletResponse resA6 = new MockHttpServletResponse();
+
+        proxyFilter.doFilter(reqA6, resA6, filterChain);
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS.value(), resA6.getStatus(), "Client A 6th request must be rate limited");
+
+        // Request from Client B (different real IP, same remoteAddr) must succeed
+        MockHttpServletRequest reqB = new MockHttpServletRequest("POST", "/api/auth/login");
+        reqB.setRemoteAddr("10.0.0.1");
+        reqB.setAttribute(com.supportai.security.ProxyAuthenticationFilter.PROXY_AUTHENTICATED_ATTR, Boolean.TRUE);
+        reqB.addHeader("X-Real-Client-IP", ipClientB);
+        MockHttpServletResponse resB = new MockHttpServletResponse();
+
+        proxyFilter.doFilter(reqB, resB, filterChain);
+        assertEquals(HttpStatus.OK.value(), resB.getStatus(), "Client B request must not be affected by Client A rate limit");
+    }
+
     private Jwt createMockJwt(String subject) {
         return new Jwt(
                 "token-value",

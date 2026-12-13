@@ -1,6 +1,9 @@
 
 package com.supportai.ticket.service;
 
+import com.supportai.ai.HybridTicketCategoryClassifier;
+import com.supportai.ai.OllamaTicketCategoryClassifier;
+import com.supportai.ai.RuleBasedTicketCategoryClassifier;
 import com.supportai.ai.TicketCategoryClassifier;
 
 import com.supportai.ticket.dto.PageResponse;
@@ -216,6 +219,109 @@ class TicketServiceTest {
                 eq("CREATED"),
                 isNull(),
                 eq("Ticket created: Custom query")
+        );
+    }
+
+    @Test
+    void createTicketShouldPersistTicketAndRecordAuditWhenHybridClassifierEncountersOllamaFailure() {
+        Long customerId = 10L;
+
+        User customer = mock(User.class);
+        when(customer.getId()).thenReturn(customerId);
+        when(userRepository.findById(customerId)).thenReturn(Optional.of(customer));
+        when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        RuleBasedTicketCategoryClassifier realRuleBased = new RuleBasedTicketCategoryClassifier();
+        OllamaTicketCategoryClassifier mockOllama = mock(OllamaTicketCategoryClassifier.class);
+        when(mockOllama.classify(anyString(), anyString()))
+                .thenThrow(new RuntimeException("Simulated Ollama connection timeout / failure"));
+
+        HybridTicketCategoryClassifier realHybridClassifier =
+                new HybridTicketCategoryClassifier(realRuleBased, mockOllama);
+
+        TicketService serviceWithRealHybrid = new TicketService(
+                ticketRepository,
+                userRepository,
+                auditLogService,
+                notificationService,
+                realHybridClassifier
+        );
+
+        CreateTicketRequest request = new CreateTicketRequest(
+                "Unusual inquiry",
+                "This text does not match any rule in RuleBasedTicketCategoryClassifier.",
+                null,
+                TicketPriority.MEDIUM
+        );
+
+        TicketResponse response = serviceWithRealHybrid.createTicket(request, customerId);
+
+        // Verification 1: Ticket was created with null category due to AI failure fallback
+        assertNull(response.category(), "Category should be null when rule doesn't match and Ollama throws");
+        assertEquals("Unusual inquiry", response.title());
+        assertEquals("OPEN", response.status());
+
+        // Verification 2: Ticket was saved in repository
+        verify(ticketRepository).save(any(Ticket.class));
+
+        // Verification 3: Audit log "CREATED" event was recorded
+        verify(auditLogService).recordAction(
+                any(Ticket.class),
+                eq(customer),
+                eq("CREATED"),
+                isNull(),
+                eq("Ticket created: Unusual inquiry")
+        );
+    }
+
+    @Test
+    void createTicketShouldPersistTicketAndRecordAuditWhenAiProviderIsDisabledInProduction() {
+        Long customerId = 10L;
+
+        User customer = mock(User.class);
+        when(customer.getId()).thenReturn(customerId);
+        when(userRepository.findById(customerId)).thenReturn(Optional.of(customer));
+        when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        RuleBasedTicketCategoryClassifier realRuleBased = new RuleBasedTicketCategoryClassifier();
+        // In production (app.ai.provider=none), ollamaClassifier bean is null
+        HybridTicketCategoryClassifier prodHybridClassifier =
+                new HybridTicketCategoryClassifier(realRuleBased, null);
+
+        TicketService serviceInProd = new TicketService(
+                ticketRepository,
+                userRepository,
+                auditLogService,
+                notificationService,
+                prodHybridClassifier
+        );
+
+        // Case A: Missing category with rule match -> classifies via rule
+        CreateTicketRequest matchRequest = new CreateTicketRequest(
+                "Cannot log in",
+                "My account is locked out.",
+                null,
+                TicketPriority.HIGH
+        );
+        TicketResponse matchResponse = serviceInProd.createTicket(matchRequest, customerId);
+        assertEquals(TicketCategory.ACCOUNT_ACCESS, matchResponse.category());
+
+        // Case B: Missing category with no rule match -> falls back to null category safely
+        CreateTicketRequest unmatchRequest = new CreateTicketRequest(
+                "Random query",
+                "Unmatched text.",
+                null,
+                TicketPriority.LOW
+        );
+        TicketResponse unmatchResponse = serviceInProd.createTicket(unmatchRequest, customerId);
+        assertNull(unmatchResponse.category());
+        verify(ticketRepository, atLeast(2)).save(any(Ticket.class));
+        verify(auditLogService).recordAction(
+                any(Ticket.class),
+                eq(customer),
+                eq("CREATED"),
+                isNull(),
+                eq("Ticket created: Random query")
         );
     }
 

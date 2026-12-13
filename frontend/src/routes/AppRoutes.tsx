@@ -3,6 +3,7 @@ import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
+import { AppShell } from '@/components/layout/AppShell';
 
 // Lazy-loaded pages
 const LandingPage = lazy(() =>
@@ -168,23 +169,25 @@ export function AppRoutes() {
           }
         />
 
-        {/* Protected Routes */}
+        {/* Protected Routes inside AppShell */}
         <Route element={<ProtectedRoute />}>
-          <Route path="/dashboard" element={<DashboardPlaceholder />} />
-          <Route path="/tickets" element={<TicketListPage />} />
-          <Route path="/tickets/new" element={<CreateTicketPage />} />
-          <Route path="/tickets/:id" element={<TicketDetailPage />} />
-          <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/change-password" element={<ChangePasswordPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route
-            path="/admin/agent-requests"
-            element={
-              <AdminRoute>
-                <AgentRequestsPage />
-              </AdminRoute>
-            }
-          />
+          <Route element={<AppShell />}>
+            <Route path="/dashboard" element={<DashboardPlaceholder />} />
+            <Route path="/tickets" element={<TicketListPage />} />
+            <Route path="/tickets/new" element={<CreateTicketPage />} />
+            <Route path="/tickets/:id" element={<TicketDetailPage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/change-password" element={<ChangePasswordPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route
+              path="/admin/agent-requests"
+              element={
+                <AdminRoute>
+                  <AgentRequestsPage />
+                </AdminRoute>
+              }
+            />
+          </Route>
         </Route>
 
         {/* Error Routes */}

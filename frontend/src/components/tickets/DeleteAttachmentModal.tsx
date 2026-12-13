@@ -107,18 +107,18 @@ export function DeleteAttachmentModal({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 animate-in fade-in duration-200" />
-        <Dialog.Content className="fixed left-[50%] top-[50%] z-50 w-full max-w-md translate-x-[-50%] translate-y-[-50%] rounded-xl bg-white p-6 shadow-xl border border-slate-200 animate-in zoom-in-95 duration-200 focus:outline-none">
+        <Dialog.Overlay className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs z-50 animate-in fade-in duration-200" />
+        <Dialog.Content className="fixed left-[50%] top-[50%] z-50 w-[calc(100%-2rem)] max-w-md max-h-[90vh] overflow-y-auto translate-x-[-50%] translate-y-[-50%] rounded-xl bg-white dark:bg-slate-900 p-6 shadow-xl border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 duration-200 focus:outline-none">
           <div className="flex items-start justify-between mb-4">
             <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-rose-50 text-rose-600">
-                <AlertTriangle className="w-5 h-5" />
+              <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
+                <AlertTriangle className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <Dialog.Title className="text-base font-bold text-slate-900">
+                <Dialog.Title className="text-base font-bold text-slate-900 dark:text-slate-100">
                   Delete Attachment
                 </Dialog.Title>
-                <Dialog.Description className="text-xs text-slate-500">
+                <Dialog.Description className="text-xs text-slate-500 dark:text-slate-400">
                   This action permanently removes the file and cannot be undone.
                 </Dialog.Description>
               </div>
@@ -128,10 +128,10 @@ export function DeleteAttachmentModal({
               <button
                 type="button"
                 disabled={isDeleting}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-md transition-colors disabled:opacity-50"
+                className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 p-1 rounded-md transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
                 aria-label="Close"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </Dialog.Close>
           </div>
@@ -140,18 +140,18 @@ export function DeleteAttachmentModal({
             {error && (
               <div
                 role="alert"
-                className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2"
+                className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2"
               >
-                <AlertCircle className="w-4 h-4 shrink-0" />
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
 
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100 text-xs text-slate-600 space-y-1">
-              <p className="font-semibold text-slate-800 break-all">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/80 text-xs text-slate-600 dark:text-slate-300 space-y-1">
+              <p className="font-semibold text-slate-800 dark:text-slate-100 break-all">
                 File: <span className="font-normal">{attachment.originalFileName}</span>
               </p>
-              <p className="text-slate-500">
+              <p className="text-slate-500 dark:text-slate-400">
                 Uploaded by {attachment.uploadedByName}. Deleting this file will record an audit entry and remove it from ticket #{ticketId}.
               </p>
             </div>

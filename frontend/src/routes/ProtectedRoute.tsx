@@ -14,9 +14,9 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
   // Show a neutral loading screen during initialization to prevent flash-redirects
   if (isInitializing) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
-        <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mb-2" />
-        <p className="text-xs text-slate-500 font-medium">Verifying session...</p>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-4 transition-colors">
+        <Loader2 className="w-8 h-8 text-indigo-600 dark:text-indigo-400 animate-spin mb-2" aria-hidden="true" />
+        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Verifying session...</p>
       </div>
     );
   }

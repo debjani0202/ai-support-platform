@@ -20,17 +20,19 @@ export interface AuthContextType {
 /**
  * Validates all required fields of a StoredSession to safely detect malformed data.
  */
-function isValidStoredSession(data: any): data is StoredSession {
+function isValidStoredSession(data: unknown): data is StoredSession {
+  if (!data || typeof data !== 'object') {
+    return false;
+  }
+  const session = data as Record<string, unknown>;
   return (
-    data !== null &&
-    typeof data === 'object' &&
-    typeof data.userId === 'number' &&
-    typeof data.name === 'string' &&
-    typeof data.email === 'string' &&
-    typeof data.role === 'string' &&
-    ['CUSTOMER', 'AGENT', 'ADMIN'].includes(data.role) &&
-    typeof data.accessToken === 'string' &&
-    typeof data.tokenType === 'string'
+    typeof session.userId === 'number' &&
+    typeof session.name === 'string' &&
+    typeof session.email === 'string' &&
+    typeof session.role === 'string' &&
+    ['CUSTOMER', 'AGENT', 'ADMIN'].includes(session.role as string) &&
+    typeof session.accessToken === 'string' &&
+    typeof session.tokenType === 'string'
   );
 }
 
@@ -131,8 +133,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const response = await refreshTokenApi();
       login(response);
-    } catch (err: any) {
-      const status = err?.status ?? err?.response?.status;
+    } catch (err: unknown) {
+      const errorObj =
+        err && typeof err === 'object'
+          ? (err as { status?: number; response?: { status?: number } })
+          : null;
+      const status = errorObj?.status ?? errorObj?.response?.status;
       if (status === 401) {
         // Terminal auth failure: refresh token expired, revoked, or absent
         clearStoredSession();

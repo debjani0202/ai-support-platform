@@ -32,6 +32,52 @@ class ProductionSecurityValidatorTest {
         );
     }
 
+    private ProductionSecurityValidator createValidatorWithEmail(
+            String emailProvider,
+            String mailUsername,
+            String mailPassword,
+            String resendApiKey
+    ) {
+        return new ProductionSecurityValidator(
+                true,
+                List.of("https://support.example.com"),
+                "ai_support_app",
+                false,
+                emailProvider,
+                "https://support.example.com",
+                mailUsername,
+                mailPassword,
+                resendApiKey
+        );
+    }
+
+    private ProductionSecurityValidator createValidatorWithResend(
+            String resendApiKey,
+            String resendFromAddress
+    ) {
+        return new ProductionSecurityValidator(
+                true,
+                List.of("https://support.example.com"),
+                "ai_support_app",
+                false,
+                "resend",
+                "https://support.example.com",
+                "",
+                "",
+                resendApiKey,
+                resendFromAddress,
+                "local",
+                "",
+                "",
+                "",
+                "",
+                "auto",
+                false,
+                false,
+                "default-valid-test-proxy-secret"
+        );
+    }
+
     private ProductionSecurityValidator createValidProductionValidator() {
         return createValidator(
                 true,
@@ -247,6 +293,182 @@ class ProductionSecurityValidatorTest {
         assertThatThrownBy(validatorMissingPassword::validate)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("'spring.mail.password' must be configured when email provider is gmail");
+    }
+
+    @Test
+    @DisplayName("Production validator accepts valid Resend provider configuration")
+    void acceptsResendProviderWithValidApiKey() {
+        ProductionSecurityValidator validator = createValidatorWithEmail(
+                "resend",
+                "",
+                "",
+                "re_live_1234567890abcdef"
+        );
+
+        assertThatCode(validator::validate).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("Production validator rejects Resend provider with missing or blank API key")
+    void rejectsResendProviderWithMissingApiKey() {
+        ProductionSecurityValidator validatorNullKey = createValidatorWithEmail(
+                "resend",
+                "",
+                "",
+                null
+        );
+
+        assertThatThrownBy(validatorNullKey::validate)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'app.resend.api-key' must be configured when email provider is resend");
+
+        ProductionSecurityValidator validatorBlankKey = createValidatorWithEmail(
+                "resend",
+                "",
+                "",
+                "   "
+        );
+
+        assertThatThrownBy(validatorBlankKey::validate)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'app.resend.api-key' must be configured when email provider is resend");
+    }
+
+    @Test
+    @DisplayName("Production validator rejects Resend provider with missing or empty sender address")
+    void rejectsResendProviderWithMissingSenderAddress() {
+        ProductionSecurityValidator validatorNullSender = createValidatorWithResend(
+                "re_live_1234567890abcdef",
+                null
+        );
+
+        assertThatThrownBy(validatorNullSender::validate)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'app.resend.from-address' (RESEND_FROM_ADDRESS) must be configured when email provider is resend");
+
+        ProductionSecurityValidator validatorEmptySender = createValidatorWithResend(
+                "re_live_1234567890abcdef",
+                ""
+        );
+
+        assertThatThrownBy(validatorEmptySender::validate)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'app.resend.from-address' (RESEND_FROM_ADDRESS) must be configured when email provider is resend");
+    }
+
+    @Test
+    @DisplayName("Production validator rejects Resend provider with blank sender address")
+    void rejectsResendProviderWithBlankSenderAddress() {
+        ProductionSecurityValidator validatorBlankSender = createValidatorWithResend(
+                "re_live_1234567890abcdef",
+                "   "
+        );
+
+        assertThatThrownBy(validatorBlankSender::validate)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'app.resend.from-address' (RESEND_FROM_ADDRESS) must be configured when email provider is resend");
+    }
+
+    @Test
+    @DisplayName("Production validator accepts explicit onboarding@resend.dev sandbox sender address")
+    void acceptsResendProviderWithExplicitSandboxSenderAddress() {
+        ProductionSecurityValidator validator = createValidatorWithResend(
+                "re_live_1234567890abcdef",
+                "onboarding@resend.dev"
+        );
+
+        assertThatCode(validator::validate).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("Production validator accepts custom Resend sender address")
+    void acceptsResendProviderWithCustomSenderAddress() {
+        ProductionSecurityValidator validator = createValidatorWithResend(
+                "re_live_1234567890abcdef",
+                "support@example.com"
+        );
+
+        assertThatCode(validator::validate).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("Production validator accepts valid SMTP provider configuration")
+    void acceptsSmtpProviderWithValidCredentials() {
+        ProductionSecurityValidator validator = createValidatorWithEmail(
+                "smtp",
+                "smtp-user@example.com",
+                "smtp-secret-password",
+                ""
+        );
+
+        assertThatCode(validator::validate).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("Production validator rejects SMTP provider with missing credentials")
+    void rejectsSmtpProviderWithMissingCredentials() {
+        ProductionSecurityValidator validatorMissingUsername = createValidatorWithEmail(
+                "smtp",
+                "",
+                "smtp-secret-password",
+                ""
+        );
+
+        assertThatThrownBy(validatorMissingUsername::validate)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'spring.mail.username' must be configured when email provider is smtp");
+
+        ProductionSecurityValidator validatorMissingPassword = createValidatorWithEmail(
+                "smtp",
+                "smtp-user@example.com",
+                "",
+                ""
+        );
+
+        assertThatThrownBy(validatorMissingPassword::validate)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'spring.mail.password' must be configured when email provider is smtp");
+    }
+
+    @Test
+    @DisplayName("Production validator rejects unsupported email provider")
+    void rejectsUnsupportedEmailProvider() {
+        ProductionSecurityValidator validator = createValidatorWithEmail(
+                "sendgrid",
+                "user",
+                "pass",
+                "key"
+        );
+
+        assertThatThrownBy(validator::validate)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Unsupported email provider in production: 'sendgrid'");
+    }
+
+    @Test
+    @DisplayName("Production validator rejects blank or null email provider")
+    void rejectsBlankOrNullEmailProvider() {
+        ProductionSecurityValidator validatorNull = createValidatorWithEmail(
+                null,
+                "user",
+                "pass",
+                "key"
+        );
+
+        assertThatThrownBy(validatorNull::validate)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'app.email.provider' must be configured in production");
+
+        ProductionSecurityValidator validatorBlank = createValidatorWithEmail(
+                "   ",
+                "user",
+                "pass",
+                "key"
+        );
+
+        assertThatThrownBy(validatorBlank::validate)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'app.email.provider' must be configured in production");
     }
 
     @Test
@@ -617,5 +839,86 @@ class ProductionSecurityValidatorTest {
         assertThatThrownBy(validator::validate)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("APP_ATTACHMENTS_R2_DEDICATED_BUCKET_VERIFIED");
+    }
+
+    @Test
+    @DisplayName("Production validator rejects missing or blank proxy secret")
+    void rejectsMissingOrBlankProxySecret() {
+        ProductionSecurityValidator validatorWithNull = new ProductionSecurityValidator(
+                true,
+                List.of("https://support.example.com"),
+                "ai_support_app",
+                false,
+                "gmail",
+                "https://support.example.com",
+                "support@example.com",
+                "secret-app-password",
+                "",
+                "local",
+                "",
+                "",
+                "",
+                "",
+                "auto",
+                false,
+                false,
+                null
+        );
+
+        assertThatThrownBy(validatorWithNull::validate)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'app.proxy.secret' must be configured in production");
+
+        ProductionSecurityValidator validatorWithBlank = new ProductionSecurityValidator(
+                true,
+                List.of("https://support.example.com"),
+                "ai_support_app",
+                false,
+                "gmail",
+                "https://support.example.com",
+                "support@example.com",
+                "secret-app-password",
+                "",
+                "local",
+                "",
+                "",
+                "",
+                "",
+                "auto",
+                false,
+                false,
+                "   "
+        );
+
+        assertThatThrownBy(validatorWithBlank::validate)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'app.proxy.secret' must be configured in production");
+    }
+
+    @Test
+    @DisplayName("Production validator accepts valid proxy secret")
+    void acceptsValidProxySecret() {
+        ProductionSecurityValidator validator = new ProductionSecurityValidator(
+                true,
+                List.of("https://support.example.com"),
+                "ai_support_app",
+                false,
+                "gmail",
+                "https://support.example.com",
+                "support@example.com",
+                "secret-app-password",
+                "",
+                "local",
+                "",
+                "",
+                "",
+                "",
+                "auto",
+                false,
+                false,
+                "valid-production-proxy-secret-token"
+        );
+
+        assertThatCode(validator::validate).doesNotThrowAnyException();
     }
 }

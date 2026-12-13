@@ -4,7 +4,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'react-router-dom';
 import { changePasswordSchema, type ChangePasswordFormValues } from '@/lib/validation/auth.schema';
 import { changePasswordApi } from '@/lib/api/auth';
-import { AppNavbar } from '@/components/layout/AppNavbar';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -71,11 +70,8 @@ export function ChangePasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <AppNavbar />
-
-      <main className="flex-1 max-w-lg w-full mx-auto px-4 sm:px-6 py-8">
-        <div className="mb-4">
+    <div className="flex-1 max-w-lg w-full mx-auto px-4 sm:px-6 py-8">
+      <div className="mb-4">
           <Link
             to="/dashboard"
             className="inline-flex items-center text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors"
@@ -179,7 +175,6 @@ export function ChangePasswordPage() {
             </form>
           </CardContent>
         </Card>
-      </main>
-    </div>
+      </div>
   );
 }

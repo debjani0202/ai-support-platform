@@ -364,9 +364,13 @@ async function performRefreshOperation(
     }
 
     return data.accessToken;
-  } catch (err: any) {
-    const status = err?.response?.status;
-    const errorCode = err?.response?.data?.errorCode;
+  } catch (err: unknown) {
+    const errorObj =
+      err && typeof err === 'object'
+        ? (err as { response?: { status?: number; data?: { errorCode?: string } } })
+        : null;
+    const status = errorObj?.response?.status;
+    const errorCode = errorObj?.response?.data?.errorCode;
 
     // Handle 409 TOKEN_ALREADY_ROTATED from backend grace period
     if (status === 409 && errorCode === 'TOKEN_ALREADY_ROTATED') {
@@ -521,8 +525,9 @@ apiClient.interceptors.response.use(
       originalRequest._sentToken = newAccessToken;
 
       return apiClient(originalRequest);
-    } catch (refreshErr: any) {
-      const refreshStatus = refreshErr?.response?.status ?? refreshErr?.status;
+    } catch (refreshErr: unknown) {
+      const errorLike = asErrorLike(refreshErr);
+      const refreshStatus = errorLike.response?.status ?? errorLike.status;
 
       // Distinguish terminal auth failure (401) from transient network/5xx
       if (refreshStatus === 401) {

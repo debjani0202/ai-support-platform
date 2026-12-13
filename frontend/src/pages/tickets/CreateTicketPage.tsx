@@ -6,7 +6,6 @@ import { createTicketSchema, type CreateTicketFormValues } from '@/lib/validatio
 import { createTicketApi } from '@/lib/api/tickets';
 import { classifyTicketApi, suggestPriorityApi } from '@/lib/api/ai';
 import type { TicketCategory, TicketPriority } from '@/types/ticket.types';
-import { AppNavbar } from '@/components/layout/AppNavbar';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -262,241 +261,263 @@ export function CreateTicketPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <AppNavbar />
+    <div className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <div>
+        <Link
+          to="/tickets"
+          className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition-colors mb-3 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          Back to Tickets
+        </Link>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+          Submit New Support Ticket
+        </h1>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          Describe your issue. Our AI classification pipeline will triage and tag your ticket.
+        </p>
+      </div>
 
-      <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        <div>
-          <Link
-            to="/tickets"
-            className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 transition-colors mb-3"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Back to Tickets
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Submit New Support Ticket
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Describe your issue. Our AI classification pipeline will triage and tag your ticket.
-          </p>
-        </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Ticket Details</CardTitle>
+          <CardDescription>
+            Provide clear and detailed information to help our support team resolve your issue quickly.
+          </CardDescription>
+        </CardHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Ticket Details</CardTitle>
-            <CardDescription>
-              Provide clear and detailed information to help our support team resolve your issue quickly.
-            </CardDescription>
-          </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+            {generalError && (
+              <div
+                role="alert"
+                className="rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 p-3.5 flex items-start gap-2.5 text-rose-700 dark:text-rose-300 text-xs"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{generalError}</span>
+              </div>
+            )}
 
-          <CardContent>
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-              {generalError && (
-                <div className="rounded-lg bg-rose-50 border border-rose-200 p-3.5 flex items-start gap-2.5 text-rose-700 text-xs">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{generalError}</span>
+            {/* Title input */}
+            <Input
+              label="Ticket Title"
+              placeholder="e.g. Cannot process credit card invoice payment"
+              {...register('title')}
+              error={errors.title?.message}
+              helperText="Brief summary of the issue (max 255 characters)"
+            />
+
+            {/* Priority Select */}
+            <div className="space-y-1.5 text-left">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label
+                  htmlFor="priority"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                >
+                  Priority Level
+                </label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSuggestPriority}
+                  isLoading={isSuggestingPriority}
+                  disabled={isSuggestingPriority || !isPriorityInputValid}
+                  className="text-xs h-7 px-2.5 gap-1.5 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800/70 hover:bg-indigo-50 dark:hover:bg-indigo-950/50"
+                >
+                  {!isSuggestingPriority && (
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                  )}
+                  {isSuggestingPriority ? 'Analysing ticket...' : 'Suggest priority'}
+                </Button>
+              </div>
+              <select
+                id="priority"
+                {...register('priority')}
+                className="flex h-10 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-indigo-500 dark:focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:focus:ring-indigo-400/20 transition-colors shadow-xs"
+              >
+                <option value="LOW">Low (General inquiry, cosmetic issue)</option>
+                <option value="MEDIUM">Medium (Normal business impact)</option>
+                <option value="HIGH">High (Major function impaired)</option>
+                <option value="URGENT">Urgent (Critical system block, billing down)</option>
+              </select>
+              {errors.priority && (
+                <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+                  {errors.priority.message}
+                </p>
+              )}
+
+              {/* Inline priority suggestion error banner */}
+              {priorityError && (
+                <div
+                  role="alert"
+                  className="rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 p-2.5 flex items-start gap-2 text-rose-700 dark:text-rose-300 text-xs mt-1.5"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{priorityError}</span>
                 </div>
               )}
 
-              {/* Title input */}
-              <Input
-                label="Ticket Title"
-                placeholder="e.g. Cannot process credit card invoice payment"
-                {...register('title')}
-                error={errors.title?.message}
-                helperText="Brief summary of the issue (max 255 characters)"
-              />
-
-              {/* Priority Select */}
-              <div className="space-y-1.5 text-left">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="priority" className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
-                    Priority Level
-                  </label>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleSuggestPriority}
-                    isLoading={isSuggestingPriority}
-                    disabled={isSuggestingPriority || !isPriorityInputValid}
-                    className="text-xs h-7 px-2.5 gap-1.5 text-indigo-600 border-indigo-200 hover:bg-indigo-50"
-                  >
-                    {!isSuggestingPriority && <Sparkles className="w-3.5 h-3.5 text-indigo-600" />}
-                    {isSuggestingPriority ? 'Analysing ticket...' : 'Suggest priority'}
-                  </Button>
+              {/* Inline priority suggestion notice banner (when priority is null) */}
+              {priorityNotice && (
+                <div className="rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 p-2.5 flex items-start gap-2 text-amber-800 dark:text-amber-300 text-xs mt-1.5">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{priorityNotice}</span>
                 </div>
-                <select
-                  id="priority"
-                  {...register('priority')}
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors shadow-xs"
-                >
-                  <option value="LOW">Low (General inquiry, cosmetic issue)</option>
-                  <option value="MEDIUM">Medium (Normal business impact)</option>
-                  <option value="HIGH">High (Major function impaired)</option>
-                  <option value="URGENT">Urgent (Critical system block, billing down)</option>
-                </select>
-                {errors.priority && (
-                  <p className="text-xs text-rose-600 font-medium">{errors.priority.message}</p>
-                )}
+              )}
 
-                {/* Inline priority suggestion error banner */}
-                {priorityError && (
-                  <div className="rounded-lg bg-rose-50 border border-rose-200 p-2.5 flex items-start gap-2 text-rose-700 text-xs mt-1.5">
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>{priorityError}</span>
-                  </div>
-                )}
-
-                {/* Inline priority suggestion notice banner (when priority is null) */}
-                {priorityNotice && (
-                  <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 flex items-start gap-2 text-amber-800 text-xs mt-1.5">
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>{priorityNotice}</span>
-                  </div>
-                )}
-
-                {/* AI Priority Suggestion preview callout */}
-                {suggestedPriority && (
-                  <div className="p-3 rounded-lg bg-indigo-50 border border-indigo-200 flex items-center justify-between gap-3 mt-2">
-                    <div className="flex items-center gap-2.5 text-xs text-indigo-950">
-                      <span className="font-semibold text-[10px] tracking-wider uppercase px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 border border-indigo-200">
-                        AI SUGGESTION
-                      </span>
-                      <span>
-                        Suggested priority:{' '}
-                        <PriorityBadge priority={suggestedPriority} />
-                      </span>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="primary"
-                      onClick={handleApplyPrioritySuggestion}
-                      className="text-xs h-7 px-2.5"
-                    >
-                      Apply suggestion
-                    </Button>
-                  </div>
-                )}
-              </div>
-
-              {/* Category Select (with AI auto-classify option) */}
-              <div className="space-y-1.5 text-left">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="category" className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
-                    Category (Optional)
-                  </label>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleSuggestCategory}
-                    isLoading={isSuggesting}
-                    disabled={isSuggesting}
-                    className="text-xs h-7 px-2.5 gap-1.5 text-indigo-600 border-indigo-200 hover:bg-indigo-50"
-                  >
-                    {!isSuggesting && <Sparkles className="w-3.5 h-3.5 text-indigo-600" />}
-                    {isSuggesting ? 'Analysing ticket...' : 'Suggest Category'}
-                  </Button>
-                </div>
-
-                <select
-                  id="category"
-                  {...register('category')}
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors shadow-xs"
-                >
-                  <option value="">⚡ Auto-classify using AI (Recommended)</option>
-                  <option value="ACCOUNT_ACCESS">Account Access</option>
-                  <option value="PAYMENT">Payment & Invoicing</option>
-                  <option value="TECHNICAL_ISSUE">Technical Issue</option>
-                  <option value="BUG_REPORT">Bug Report</option>
-                  <option value="FEATURE_REQUEST">Feature Request</option>
-                  <option value="GENERAL_QUERY">General Query</option>
-                </select>
-
-                {/* Inline suggestion error banner */}
-                {suggestionError && (
-                  <div className="rounded-lg bg-rose-50 border border-rose-200 p-2.5 flex items-start gap-2 text-rose-700 text-xs mt-1.5">
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>{suggestionError}</span>
-                  </div>
-                )}
-
-                {/* Inline suggestion notice banner (e.g. AI could not determine a category) */}
-                {suggestionNotice && (
-                  <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 flex items-start gap-2 text-amber-800 text-xs mt-1.5">
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>{suggestionNotice}</span>
-                  </div>
-                )}
-
-                {/* AI Suggestion preview callout */}
-                {suggestedCategory && (
-                  <div className="p-3 rounded-lg bg-indigo-50 border border-indigo-200 flex items-center justify-between gap-3 mt-2">
-                    <div className="flex items-center gap-2 text-xs text-indigo-900">
-                      <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
-                      <span>
-                        Suggested: <CategoryBadge category={suggestedCategory} />
-                      </span>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="primary"
-                      onClick={handleApplySuggestion}
-                      className="text-xs h-7 px-2.5"
-                    >
-                      Apply Suggestion
-                    </Button>
-                  </div>
-                )}
-
-                {/* AI banner shown when category is empty/auto and no suggestion active */}
-                {!selectedCategory && !suggestedCategory && !suggestionNotice && (
-                  <div className="p-3 rounded-lg bg-indigo-50/70 border border-indigo-100 flex items-start gap-2.5 text-indigo-800 text-xs mt-2">
-                    <Sparkles className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+              {/* AI Priority Suggestion preview callout */}
+              {suggestedPriority && (
+                <div className="p-3 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 flex flex-wrap items-center justify-between gap-3 mt-2">
+                  <div className="flex items-center gap-2.5 text-xs text-indigo-950 dark:text-indigo-100">
+                    <span className="font-semibold text-[10px] tracking-wider uppercase px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                      AI SUGGESTION
+                    </span>
                     <span>
-                      <strong>AI Auto-Classification Enabled:</strong> Leaving category empty sends a null value.
-                      The backend will automatically analyze your title and description using regex rules and local Ollama (<code>qwen3:4b</code>).
+                      Suggested priority:{' '}
+                      <PriorityBadge priority={suggestedPriority} />
                     </span>
                   </div>
-                )}
-              </div>
-
-              {/* Description textarea */}
-              <div className="space-y-1.5 text-left">
-                <label htmlFor="description" className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
-                  Detailed Description
-                </label>
-                <textarea
-                  id="description"
-                  rows={6}
-                  placeholder="Provide complete steps to reproduce the issue, error codes, and what you expected to happen..."
-                  {...register('description')}
-                  className="flex w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors shadow-xs"
-                />
-                {errors.description && (
-                  <p className="text-xs text-rose-600 font-medium">{errors.description.message}</p>
-                )}
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                <Link to="/tickets">
-                  <Button type="button" variant="outline">
-                    Cancel
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={handleApplyPrioritySuggestion}
+                    className="text-xs h-7 px-2.5"
+                  >
+                    Apply suggestion
                   </Button>
-                </Link>
-                <Button type="submit" variant="primary" isLoading={isSubmitting}>
-                  Create Ticket
+                </div>
+              )}
+            </div>
+
+            {/* Category Select (with AI auto-classify option) */}
+            <div className="space-y-1.5 text-left">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label
+                  htmlFor="category"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                >
+                  Category (Optional)
+                </label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSuggestCategory}
+                  isLoading={isSuggesting}
+                  disabled={isSuggesting}
+                  className="text-xs h-7 px-2.5 gap-1.5 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800/70 hover:bg-indigo-50 dark:hover:bg-indigo-950/50"
+                >
+                  {!isSuggesting && (
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                  )}
+                  {isSuggesting ? 'Analysing ticket...' : 'Suggest Category'}
                 </Button>
               </div>
-            </form>
-          </CardContent>
-        </Card>
-      </main>
-    </div>
+
+              <select
+                id="category"
+                {...register('category')}
+                className="flex h-10 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-indigo-500 dark:focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:focus:ring-indigo-400/20 transition-colors shadow-xs"
+              >
+                <option value="">⚡ Auto-classify using AI (Recommended)</option>
+                <option value="ACCOUNT_ACCESS">Account Access</option>
+                <option value="PAYMENT">Payment & Invoicing</option>
+                <option value="TECHNICAL_ISSUE">Technical Issue</option>
+                <option value="BUG_REPORT">Bug Report</option>
+                <option value="FEATURE_REQUEST">Feature Request</option>
+                <option value="GENERAL_QUERY">General Query</option>
+              </select>
+
+              {/* Inline suggestion error banner */}
+              {suggestionError && (
+                <div
+                  role="alert"
+                  className="rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 p-2.5 flex items-start gap-2 text-rose-700 dark:text-rose-300 text-xs mt-1.5"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{suggestionError}</span>
+                </div>
+              )}
+
+              {/* Inline suggestion notice banner (e.g. AI could not determine a category) */}
+              {suggestionNotice && (
+                <div className="rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 p-2.5 flex items-start gap-2 text-amber-800 dark:text-amber-300 text-xs mt-1.5">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{suggestionNotice}</span>
+                </div>
+              )}
+
+              {/* AI Suggestion preview callout */}
+              {suggestedCategory && (
+                <div className="p-3 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 flex flex-wrap items-center justify-between gap-3 mt-2">
+                  <div className="flex items-center gap-2 text-xs text-indigo-900 dark:text-indigo-100">
+                    <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" aria-hidden="true" />
+                    <span>
+                      Suggested: <CategoryBadge category={suggestedCategory} />
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={handleApplySuggestion}
+                    className="text-xs h-7 px-2.5"
+                  >
+                    Apply Suggestion
+                  </Button>
+                </div>
+              )}
+
+              {/* AI banner shown when category is empty/auto and no suggestion active */}
+              {!selectedCategory && !suggestedCategory && !suggestionNotice && (
+                <div className="p-3 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-800/60 flex items-start gap-2.5 text-indigo-800 dark:text-indigo-200 text-xs mt-2">
+                  <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    <strong>AI Auto-Classification Enabled:</strong> Leaving category empty sends a null value.
+                    The backend will automatically analyze your title and description using regex rules and local Ollama (<code>qwen3:4b</code>).
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Description textarea */}
+            <div className="space-y-1.5 text-left">
+              <label
+                htmlFor="description"
+                className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+              >
+                Detailed Description
+              </label>
+              <textarea
+                id="description"
+                rows={6}
+                placeholder="Provide complete steps to reproduce the issue, error codes, and what you expected to happen..."
+                {...register('description')}
+                className="flex w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-indigo-500 dark:focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:focus:ring-indigo-400/20 transition-colors shadow-xs"
+              />
+              {errors.description && (
+                <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+                  {errors.description.message}
+                </p>
+              )}
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <Link to="/tickets">
+                <Button type="button" variant="outline">
+                  Cancel
+                </Button>
+              </Link>
+              <Button type="submit" variant="primary" isLoading={isSubmitting}>
+                Create Ticket
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+      </div>
   );
 }

@@ -1,10 +1,13 @@
 package com.supportai.rate;
 
+import com.supportai.security.ProxyAuthenticationFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -101,5 +104,109 @@ class ClientIpResolverTest {
 
         String ip = resolver.resolveClientIp(request);
         assertEquals("2001:db8::1", ip, "Ordinary IPv6 address must be preserved without alteration");
+    }
+
+    // --- Proxy Authentication & Trusted X-Real-Client-IP Tests ---
+
+    @Test
+    @DisplayName("When proxy auth is enabled and verified, extracts client IP from X-Real-Client-IP")
+    void testProxyAuthVerified_extractsRealClientIp() {
+        ClientIpResolver resolver = new ClientIpResolver("none", "", "secret123");
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getAttribute(ProxyAuthenticationFilter.PROXY_AUTHENTICATED_ATTR)).thenReturn(Boolean.TRUE);
+        when(request.getHeader("X-Real-Client-IP")).thenReturn("203.0.113.195");
+        when(request.getRemoteAddr()).thenReturn("10.0.0.1");
+
+        String ip = resolver.resolveClientIp(request);
+        assertEquals("203.0.113.195", ip, "Must extract validated client IP when proxy auth succeeded");
+    }
+
+    @Test
+    @DisplayName("When proxy auth is enabled and verified, extracts valid IPv6 from X-Real-Client-IP")
+    void testProxyAuthVerified_extractsValidIpv6() {
+        ClientIpResolver resolver = new ClientIpResolver("none", "", "secret123");
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getAttribute(ProxyAuthenticationFilter.PROXY_AUTHENTICATED_ATTR)).thenReturn(Boolean.TRUE);
+        when(request.getHeader("X-Real-Client-IP")).thenReturn("2001:db8:85a3::8a2e:370:7334");
+        when(request.getRemoteAddr()).thenReturn("10.0.0.1");
+
+        String ip = resolver.resolveClientIp(request);
+        assertEquals("2001:db8:85a3::8a2e:370:7334", ip);
+    }
+
+    @Test
+    @DisplayName("When proxy auth is enabled but request was NOT verified, ignores X-Real-Client-IP and uses remoteAddr")
+    void testProxyAuthUnverified_ignoresRealClientIp() {
+        ClientIpResolver resolver = new ClientIpResolver("none", "", "secret123");
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        // Attribute not set or false (direct request to Render without proxy secret)
+        when(request.getAttribute(ProxyAuthenticationFilter.PROXY_AUTHENTICATED_ATTR)).thenReturn(null);
+        when(request.getHeader("X-Real-Client-IP")).thenReturn("198.51.100.99");
+        when(request.getRemoteAddr()).thenReturn("10.0.0.1");
+
+        String ip = resolver.resolveClientIp(request);
+        assertEquals("10.0.0.1", ip, "Must ignore X-Real-Client-IP when proxy authentication did not succeed");
+    }
+
+    @Test
+    @DisplayName("When proxy auth is enabled and verified, invalid IP in X-Real-Client-IP safely falls back to remoteAddr")
+    void testProxyAuthVerified_invalidIpFallsBack() {
+        ClientIpResolver resolver = new ClientIpResolver("none", "", "secret123");
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getAttribute(ProxyAuthenticationFilter.PROXY_AUTHENTICATED_ATTR)).thenReturn(Boolean.TRUE);
+        when(request.getHeader("X-Real-Client-IP")).thenReturn("not-an-ip-address.evil.com");
+        when(request.getRemoteAddr()).thenReturn("10.0.0.1");
+
+        String ip = resolver.resolveClientIp(request);
+        assertEquals("10.0.0.1", ip, "Must safely fall back to remoteAddr on invalid IP syntax");
+    }
+
+    @Test
+    @DisplayName("When proxy auth is enabled and verified, missing X-Real-Client-IP safely falls back to remoteAddr")
+    void testProxyAuthVerified_missingRealClientIpFallsBack() {
+        ClientIpResolver resolver = new ClientIpResolver("none", "", "secret123");
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getAttribute(ProxyAuthenticationFilter.PROXY_AUTHENTICATED_ATTR)).thenReturn(Boolean.TRUE);
+        when(request.getHeader("X-Real-Client-IP")).thenReturn(null);
+        when(request.getRemoteAddr()).thenReturn("10.0.0.1");
+
+        String ip = resolver.resolveClientIp(request);
+        assertEquals("10.0.0.1", ip);
+    }
+
+    // --- Static IP Validation Unit Tests (No DNS lookups) ---
+
+    @Test
+    @DisplayName("isValidIpAddress correctly validates IPv4 literals")
+    void testIsValidIpAddress_ipv4() {
+        assertTrue(ClientIpResolver.isValidIpAddress("127.0.0.1"));
+        assertTrue(ClientIpResolver.isValidIpAddress("192.168.1.1"));
+        assertTrue(ClientIpResolver.isValidIpAddress("203.0.113.195"));
+        assertTrue(ClientIpResolver.isValidIpAddress("255.255.255.255"));
+        assertTrue(ClientIpResolver.isValidIpAddress("0.0.0.0"));
+
+        assertFalse(ClientIpResolver.isValidIpAddress("256.1.1.1"));
+        assertFalse(ClientIpResolver.isValidIpAddress("1.1.1.1.1"));
+        assertFalse(ClientIpResolver.isValidIpAddress("1.1.1"));
+        assertFalse(ClientIpResolver.isValidIpAddress("1.1.1.-1"));
+        assertFalse(ClientIpResolver.isValidIpAddress("1.1.1.01")); // Octal-style leading zero
+        assertFalse(ClientIpResolver.isValidIpAddress("192.168.1.1 "));
+        assertFalse(ClientIpResolver.isValidIpAddress("abc.def.ghi.jkl"));
+    }
+
+    @Test
+    @DisplayName("isValidIpAddress correctly validates IPv6 literals")
+    void testIsValidIpAddress_ipv6() {
+        assertTrue(ClientIpResolver.isValidIpAddress("::1"));
+        assertTrue(ClientIpResolver.isValidIpAddress("2001:db8::1"));
+        assertTrue(ClientIpResolver.isValidIpAddress("fe80::1"));
+        assertTrue(ClientIpResolver.isValidIpAddress("2001:0db8:85a3:0000:0000:8a2e:0370:7334"));
+
+        assertFalse(ClientIpResolver.isValidIpAddress(":::"));
+        assertFalse(ClientIpResolver.isValidIpAddress("2001:db8::1::2")); // Multiple ::
+        assertFalse(ClientIpResolver.isValidIpAddress("localhost"));
+        assertFalse(ClientIpResolver.isValidIpAddress("google.com"));
+        assertFalse(ClientIpResolver.isValidIpAddress(null));
+        assertFalse(ClientIpResolver.isValidIpAddress(""));
     }
 }

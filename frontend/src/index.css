@@ -4,15 +4,47 @@
 
 @layer base {
   :root {
+    /* Canvas & Surfaces */
     --canvas-bg: #f8fafc;
-    --card-surface: #ffffff;
+    --canvas-subtle: #f1f5f9;
+    --surface: #ffffff;
+    --surface-secondary: #f8fafc;
+    --surface-tertiary: #f1f5f9;
+
+    /* Typography / Text Content */
     --text-primary: #0f172a;
     --text-secondary: #475569;
     --text-muted: #94a3b8;
+
+    /* Borders */
     --border-subtle: #e2e8f0;
     --border-strong: #cbd5e1;
+
+    /* Primary Accent */
     --primary: #4f46e5;
     --primary-hover: #4338ca;
+  }
+
+  .dark {
+    /* Dark Theme Canvas & Surfaces (slate-950 / slate-900 / slate-800) */
+    --canvas-bg: #090d16;
+    --canvas-subtle: #0f172a;
+    --surface: #131b2e;
+    --surface-secondary: #1a243b;
+    --surface-tertiary: #222f4d;
+
+    /* Dark Theme Typography */
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+
+    /* Dark Theme Borders */
+    --border-subtle: #1e293b;
+    --border-strong: #334155;
+
+    /* Dark Theme Primary Accent */
+    --primary: #6366f1;
+    --primary-hover: #4f46e5;
   }
 
   body {
@@ -22,11 +54,12 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100vh;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 }
 
 @layer utilities {
-  /* Restrained, soft neumorphic depth for modern SaaS cards */
+  /* Restrained, soft depth for modern SaaS cards */
   .shadow-soft {
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
   }
@@ -37,5 +70,56 @@
 
   .shadow-elevated {
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.04), 0 4px 6px -4px rgba(0, 0, 0, 0.02);
+  }
+
+  .dark .shadow-soft {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+  }
+
+  .dark .shadow-card {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.35), 0 2px 4px -2px rgba(0, 0, 0, 0.25);
+  }
+
+  .dark .shadow-elevated {
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.45), 0 4px 6px -4px rgba(0, 0, 0, 0.3);
+  }
+}
+
+/* Hero Staggered Entrance Animations with Reduced-Motion Respect */
+@keyframes heroFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-callout-1 {
+  animation: heroFadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both;
+}
+
+.hero-callout-2 {
+  animation: heroFadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+}
+
+.hero-callout-3 {
+  animation: heroFadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.19s both;
+}
+
+.hero-callout-4 {
+  animation: heroFadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.26s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-callout-1,
+  .hero-callout-2,
+  .hero-callout-3,
+  .hero-callout-4 {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
   }
 }

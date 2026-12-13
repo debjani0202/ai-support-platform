@@ -104,18 +104,18 @@ export function EditTicketModal({
   return (
     <Dialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 animate-in fade-in duration-200" />
-        <Dialog.Content className="fixed left-[50%] top-[50%] z-50 w-full max-w-lg translate-x-[-50%] translate-y-[-50%] rounded-xl bg-white p-6 shadow-xl border border-slate-200 animate-in zoom-in-95 duration-200 focus:outline-none">
+        <Dialog.Overlay className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs z-50 animate-in fade-in duration-200" />
+        <Dialog.Content className="fixed left-[50%] top-[50%] z-50 w-[calc(100%-2rem)] max-w-lg max-h-[90vh] overflow-y-auto translate-x-[-50%] translate-y-[-50%] rounded-xl bg-white dark:bg-slate-900 p-6 shadow-xl border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 duration-200 focus:outline-none">
           <div className="flex items-start justify-between mb-4">
             <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600">
-                <Pencil className="w-5 h-5" />
+              <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+                <Pencil className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <Dialog.Title className="text-base font-bold text-slate-900">
+                <Dialog.Title className="text-base font-bold text-slate-900 dark:text-slate-100">
                   Edit Ticket #{ticket.id}
                 </Dialog.Title>
-                <Dialog.Description className="text-xs text-slate-500">
+                <Dialog.Description className="text-xs text-slate-500 dark:text-slate-400">
                   Update the title and description for this ticket.
                 </Dialog.Description>
               </div>
@@ -124,10 +124,10 @@ export function EditTicketModal({
             <Dialog.Close asChild>
               <button
                 type="button"
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-md transition-colors"
+                className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 p-1 rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
                 aria-label="Close"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </Dialog.Close>
           </div>
@@ -135,17 +135,17 @@ export function EditTicketModal({
           <form onSubmit={handleSubmit} className="space-y-4">
             {submitError && (
               <div
-                className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2"
+                className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2"
                 role="alert"
               >
-                <AlertCircle className="w-4 h-4 shrink-0" />
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{submitError}</span>
               </div>
             )}
 
             {/* Title field */}
             <div>
-              <label htmlFor="edit-ticket-title" className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="edit-ticket-title" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Title <span className="text-rose-500">*</span>
               </label>
               <input
@@ -161,12 +161,14 @@ export function EditTicketModal({
                 maxLength={255}
                 disabled={isSubmitting}
                 placeholder="Brief summary of the issue"
-                className={`w-full px-3 py-2 text-sm rounded-lg border ${
-                  fieldErrors.title ? 'border-rose-300 focus:ring-rose-500' : 'border-slate-300 focus:ring-indigo-500'
-                } focus:outline-none focus:ring-2`}
+                className={`w-full px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950/60 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 ${
+                  fieldErrors.title
+                    ? 'border-rose-300 dark:border-rose-700 focus:ring-rose-500'
+                    : 'border-slate-300 dark:border-slate-700 focus:ring-indigo-500'
+                } focus:outline-none focus:ring-2 transition-colors`}
               />
               {fieldErrors.title && (
-                <p className="mt-1 text-xs text-rose-600" data-testid="title-error">
+                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400" data-testid="title-error">
                   {fieldErrors.title}
                 </p>
               )}
@@ -174,7 +176,7 @@ export function EditTicketModal({
 
             {/* Description field */}
             <div>
-              <label htmlFor="edit-ticket-description" className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="edit-ticket-description" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Description <span className="text-rose-500">*</span>
               </label>
               <textarea
@@ -190,12 +192,14 @@ export function EditTicketModal({
                 maxLength={10000}
                 disabled={isSubmitting}
                 placeholder="Detailed description of the issue"
-                className={`w-full px-3 py-2 text-sm rounded-lg border ${
-                  fieldErrors.description ? 'border-rose-300 focus:ring-rose-500' : 'border-slate-300 focus:ring-indigo-500'
-                } focus:outline-none focus:ring-2`}
+                className={`w-full px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950/60 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 ${
+                  fieldErrors.description
+                    ? 'border-rose-300 dark:border-rose-700 focus:ring-rose-500'
+                    : 'border-slate-300 dark:border-slate-700 focus:ring-indigo-500'
+                } focus:outline-none focus:ring-2 transition-colors`}
               />
               {fieldErrors.description && (
-                <p className="mt-1 text-xs text-rose-600" data-testid="description-error">
+                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400" data-testid="description-error">
                   {fieldErrors.description}
                 </p>
               )}

@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { format, parseISO } from 'date-fns';
 import {
   Paperclip,
   Upload,
@@ -18,6 +17,7 @@ import {
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { uploadTicketAttachmentApi, downloadTicketAttachmentApi } from '@/lib/api/attachments';
+import { formatSafeDate } from '@/lib/utils/date';
 import type { AttachmentPageResponse, AttachmentResponse } from '@/types/attachment.types';
 import type { TicketStatus } from '@/types/ticket.types';
 import { Button } from '@/components/ui/Button';
@@ -109,11 +109,7 @@ function formatFileSize(bytes: number): string {
 }
 
 function formatUploadDate(isoDate: string): string {
-  try {
-    return format(parseISO(isoDate), 'PPp');
-  } catch {
-    return isoDate;
-  }
+  return formatSafeDate(isoDate, 'PPp');
 }
 
 function renderFileIcon(contentType: string, fileName: string) {
@@ -126,9 +122,9 @@ function renderFileIcon(contentType: string, fileName: string) {
     lowerName.endsWith('.jpeg');
 
   if (isImage) {
-    return <ImageIcon className="w-4 h-4 text-indigo-600 shrink-0" />;
+    return <ImageIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" aria-hidden="true" />;
   }
-  return <FileText className="w-4 h-4 text-indigo-600 shrink-0" />;
+  return <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" aria-hidden="true" />;
 }
 
 export function AttachmentsPanel({
@@ -452,9 +448,9 @@ export function AttachmentsPanel({
       {isClosed ? (
         <div
           role="status"
-          className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 text-xs flex items-center gap-2.5"
+          className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs flex items-center gap-2.5 transition-colors"
         >
-          <Lock className="w-4 h-4 text-slate-500 shrink-0" />
+          <Lock className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
           <span>
             This ticket is closed. Existing attachments can still be viewed and downloaded, but uploading or deleting attachments is disabled.
           </span>
@@ -462,9 +458,9 @@ export function AttachmentsPanel({
       ) : isQuotaReached ? (
         <div
           role="status"
-          className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2.5"
+          className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2.5 transition-colors"
         >
-          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+          <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
           <span>
             Maximum limit of {MAX_ATTACHMENTS_PER_TICKET} attachments reached for this ticket. Remove an existing attachment before uploading another.
           </span>
@@ -474,9 +470,9 @@ export function AttachmentsPanel({
           {uploadError && (
             <div
               role="alert"
-              className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2"
+              className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2"
             >
-              <AlertCircle className="w-4 h-4 shrink-0" />
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{uploadError}</span>
             </div>
           )}
@@ -484,9 +480,9 @@ export function AttachmentsPanel({
           {uploadNotice && (
             <div
               role="status"
-              className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 text-xs flex items-center gap-2"
+              className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs flex items-center gap-2"
             >
-              <Info className="w-4 h-4 text-slate-500 shrink-0" />
+              <Info className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
               <span>{uploadNotice}</span>
             </div>
           )}
@@ -502,19 +498,19 @@ export function AttachmentsPanel({
             onDrop={handleDrop}
             className={`p-4 rounded-xl border-2 border-dashed transition-colors ${
               isDragging
-                ? 'border-indigo-400 bg-indigo-50/50'
-                : 'border-slate-200 bg-slate-50/60'
+                ? 'border-indigo-400 dark:border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30'
+                : 'border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40'
             }`}
           >
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="space-y-1">
                 <label
                   htmlFor="attachment-file-input"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-700"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
                 >
                   Add Attachment ({totalElements}/{MAX_ATTACHMENTS_PER_TICKET})
                 </label>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Allowed formats: PDF, PNG, JPG, JPEG, TXT (max 10 MiB per file).
                 </p>
               </div>
@@ -536,7 +532,7 @@ export function AttachmentsPanel({
                   disabled={isUploading}
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <Paperclip className="w-3.5 h-3.5 mr-1.5" />
+                  <Paperclip className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
                   Select File
                 </Button>
 
@@ -547,7 +543,7 @@ export function AttachmentsPanel({
                     size="sm"
                     onClick={handleUpload}
                   >
-                    <Upload className="w-3.5 h-3.5 mr-1.5" />
+                    <Upload className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
                     Upload
                   </Button>
                 )}
@@ -558,9 +554,9 @@ export function AttachmentsPanel({
                     variant="outline"
                     size="sm"
                     onClick={handleCancelUpload}
-                    className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200"
+                    className="text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 dark:border-rose-800/70"
                   >
-                    <X className="w-3.5 h-3.5 mr-1" />
+                    <X className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
                     Cancel
                   </Button>
                 )}
@@ -568,13 +564,13 @@ export function AttachmentsPanel({
             </div>
 
             {selectedFile && (
-              <div className="mt-3 pt-3 border-t border-slate-200/80 flex items-center justify-between gap-3 text-xs">
+              <div className="mt-3 pt-3 border-t border-slate-200/80 dark:border-slate-700 flex items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  <FileText className="w-4 h-4 text-indigo-600 shrink-0" />
-                  <span className="font-medium text-slate-800 truncate">
+                  <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" aria-hidden="true" />
+                  <span className="font-medium text-slate-800 dark:text-slate-100 truncate">
                     {selectedFile.name}
                   </span>
-                  <span className="text-slate-500 shrink-0">
+                  <span className="text-slate-500 dark:text-slate-400 shrink-0">
                     ({formatFileSize(selectedFile.size)})
                   </span>
                 </div>
@@ -587,9 +583,9 @@ export function AttachmentsPanel({
                       setUploadError(null);
                     }}
                     aria-label="Clear selected file"
-                    className="text-slate-400 hover:text-slate-600 p-1 rounded transition-colors shrink-0"
+                    className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 p-1 rounded transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -597,7 +593,7 @@ export function AttachmentsPanel({
 
             {isUploading && (
               <div className="mt-3 space-y-1.5">
-                <div className="flex items-center justify-between text-xs text-slate-600">
+                <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
                   <span>Uploading attachment...</span>
                   <span className="font-mono font-medium">{uploadProgress}%</span>
                 </div>
@@ -607,10 +603,10 @@ export function AttachmentsPanel({
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={uploadProgress}
-                  className="h-2 w-full rounded-full bg-slate-200 overflow-hidden"
+                  className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"
                 >
                   <div
-                    className="h-full bg-indigo-600 transition-all duration-150"
+                    className="h-full bg-indigo-600 dark:bg-indigo-500 transition-all duration-150"
                     style={{ width: `${uploadProgress}%` }}
                   />
                 </div>
@@ -624,19 +620,19 @@ export function AttachmentsPanel({
       {downloadError && (
         <div
           role="alert"
-          className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-2"
+          className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-2"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{downloadError}</span>
           </div>
           <button
             type="button"
             onClick={() => setDownloadError(null)}
             aria-label="Dismiss download error"
-            className="text-rose-500 hover:text-rose-700 p-0.5 rounded"
+            className="text-rose-500 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-200 p-0.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -647,35 +643,35 @@ export function AttachmentsPanel({
           {Array.from({ length: 3 }).map((_, idx) => (
             <div
               key={idx}
-              className="p-4 rounded-xl bg-slate-100 border border-slate-200/60 flex items-center justify-between gap-4"
+              className="p-4 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between gap-4"
             >
               <div className="space-y-2 flex-1">
-                <div className="h-4 w-48 bg-slate-200 rounded" />
-                <div className="h-3 w-64 bg-slate-200 rounded" />
+                <div className="h-4 w-48 bg-slate-200 dark:bg-slate-700 rounded" />
+                <div className="h-3 w-64 bg-slate-200 dark:bg-slate-700 rounded" />
               </div>
-              <div className="h-8 w-24 bg-slate-200 rounded-lg" />
+              <div className="h-8 w-24 bg-slate-200 dark:bg-slate-700 rounded-lg" />
             </div>
           ))}
         </div>
       ) : error ? (
         <div
           role="alert"
-          className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-between gap-3 text-xs"
+          className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3 text-xs"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-            <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+            <RefreshCw className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
             Retry
           </Button>
         </div>
       ) : attachments.length === 0 ? (
-        <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-500 space-y-2">
-          <Paperclip className="w-8 h-8 mx-auto text-slate-400 stroke-1" />
-          <p className="text-sm font-medium text-slate-700">No attachments yet</p>
-          <p className="text-xs text-slate-500">
+        <div className="p-8 text-center bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 space-y-2 transition-colors">
+          <Paperclip className="w-8 h-8 mx-auto text-slate-400 dark:text-slate-500 stroke-1" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">No attachments yet</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             {isClosed
               ? 'No files were attached to this ticket before it was closed.'
               : 'Upload supporting documents, logs, or screenshots above.'}
@@ -690,23 +686,23 @@ export function AttachmentsPanel({
             return (
               <div
                 key={attachment.id}
-                className="p-4 rounded-xl border border-slate-200/80 bg-white shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-800/40 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 transition-colors"
               >
                 <div className="flex items-start gap-3 min-w-0">
-                  <div className="p-2 rounded-lg bg-indigo-50 shrink-0 mt-0.5">
+                  <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 shrink-0 mt-0.5">
                     {renderFileIcon(attachment.contentType, attachment.originalFileName)}
                   </div>
 
                   <div className="min-w-0 space-y-1">
-                    <p className="text-sm font-semibold text-slate-900 break-all">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 break-all">
                       {attachment.originalFileName}
                     </p>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-                      <span className="font-medium text-slate-700">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-medium text-slate-700 dark:text-slate-200">
                         {attachment.uploadedByName}
                       </span>
                       {isOwnUpload && (
-                        <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-indigo-100 text-indigo-700 border border-indigo-200/60">
+                        <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-indigo-100 dark:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">
                           You
                         </span>
                       )}
@@ -728,7 +724,7 @@ export function AttachmentsPanel({
                     onClick={() => handleDownload(attachment)}
                     aria-label={`Download ${attachment.originalFileName}`}
                   >
-                    {!isDownloading && <Download className="w-3.5 h-3.5 mr-1.5" />}
+                    {!isDownloading && <Download className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />}
                     {isDownloading ? 'Downloading...' : 'Download'}
                   </Button>
 
@@ -739,9 +735,9 @@ export function AttachmentsPanel({
                       size="sm"
                       onClick={() => setAttachmentToDelete(attachment)}
                       aria-label={`Delete ${attachment.originalFileName}`}
-                      className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200"
+                      className="text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 dark:border-rose-800/70"
                     >
-                      <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                      <Trash2 className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
                       Delete
                     </Button>
                   )}
@@ -754,11 +750,11 @@ export function AttachmentsPanel({
 
       {/* Pagination Footer (shown only when totalPages > 1) */}
       {attachmentsPage && attachmentsPage.totalPages > 1 && (
-        <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+        <div className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 transition-colors">
           <div>
-            Showing <span className="font-semibold text-slate-700">{showingFrom}</span> to{' '}
-            <span className="font-semibold text-slate-700">{showingTo}</span> of{' '}
-            <span className="font-semibold text-slate-700">{attachmentsPage.totalElements}</span>{' '}
+            Showing <span className="font-semibold text-slate-700 dark:text-slate-200">{showingFrom}</span> to{' '}
+            <span className="font-semibold text-slate-700 dark:text-slate-200">{showingTo}</span> of{' '}
+            <span className="font-semibold text-slate-700 dark:text-slate-200">{attachmentsPage.totalElements}</span>{' '}
             attachments
           </div>
 
@@ -770,7 +766,7 @@ export function AttachmentsPanel({
                 value={size}
                 onChange={(e) => onSizeChange(Number(e.target.value))}
                 disabled={isLoading}
-                className="px-2 py-1 rounded border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 {PAGE_SIZE_OPTIONS.map((option) => (
                   <option key={option} value={option}>
@@ -789,9 +785,9 @@ export function AttachmentsPanel({
                 onClick={() => onPageChange(Math.max(0, page - 1))}
                 aria-label="Previous page"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               </Button>
-              <span className="px-2 font-medium text-slate-700">
+              <span className="px-2 font-medium text-slate-700 dark:text-slate-200">
                 Page {attachmentsPage.page + 1} of {attachmentsPage.totalPages}
               </span>
               <Button
@@ -802,7 +798,7 @@ export function AttachmentsPanel({
                 onClick={() => onPageChange(Math.min(attachmentsPage.totalPages - 1, page + 1))}
                 aria-label="Next page"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </Button>
             </div>
           </div>
